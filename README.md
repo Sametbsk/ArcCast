@@ -2,59 +2,39 @@
 
 Minimal, rootless Android Auto video and stream player built with Kotlin, Media3 ExoPlayer, and the Android Car App Library.
 
-ArcCast renders directly onto Android Auto's car display surface using a private `VirtualDisplay` + `Presentation`. It requires **no root**, **no `AccessibilityService`**, **no `MediaProjection`**, and **no `SYSTEM_ALERT_WINDOW`** permission — so playback continues even when your phone screen is turned off.
+ArcCast renders directly onto Android Auto's car display using a private `VirtualDisplay` + `Presentation` — requiring **no root**, **no `AccessibilityService`**, **no `MediaProjection`**, and **no overlay permission**, so playback continues even when your phone screen is turned off.
+
+## Download & Install
+
+1. Download the latest APK from [GitHub Releases](https://github.com/Sametbsk/ArcCast/releases/latest) (Android 10+).
+2. Install the APK on your phone and connect to Android Auto.
+3. If ArcCast does not appear in your car launcher, enable **Unknown sources** in Android Auto developer settings on your phone.
 
 ## Features
 
-- **Universal Web Video Casting:** Share links from video apps or browsers (YouTube, Vimeo, Dailymotion, Instagram, X, and more). A smart isolation engine hides site headers, banners, and sidebars so only the clean video plays on the car display.
-- **Silent Share (Stay in Your App):** Sharing sends content directly to the car display in the background without pulling you away from the app you are using (toggleable in Settings).
-- **Quick Settings Tile & Notification Action:** Copy any video link and tap the *Cast from Clipboard* tile or notification action to switch videos with one tap.
-- **Local Video & Bring-Your-Own Live TV (M3U/HLS):** Pick local gallery videos or import your own M3U/M3U8 playlist links or files with favorites, search, category pills, and automatic reconnection on brief network drops.
-- **In-App GitHub Updates:** Optionally checks [GitHub Releases](https://github.com/Sametbsk/ArcCast/releases) for newer versions and lets you download and install updates right from Settings.
-- **Obsidian Cinema Theme (DayNight):** Adapts automatically to your phone's light or dark theme, including an Android Adaptive Icon with monochrome support and smooth loading/error overlays on the car display.
-- **Bilingual UI:** English (default) and Turkish (`values-tr`).
+- **Universal Web Video Casting:** Share links from video apps or browsers; site headers and banners are hidden for clean fullscreen playback.
+- **Silent Share:** Keep using your current app while the shared video opens on the car display in the background.
+- **One-Tap Clipboard Casting:** Send copied links via the Quick Settings tile or the active playback notification.
+- **Local Video & Bring-Your-Own Live TV:** Play local videos or import your own M3U/M3U8 playlist links/files with favorites, search, and auto-reconnect.
+- **In-App Updates:** Optional automatic update checks against GitHub Releases.
+- **Obsidian Cinema UI:** DayNight theme, Adaptive Icon, loading/error overlays, and English + Turkish localization.
 
-## Disclaimer & Legal
+## Disclaimer
 
-- **No built-in broadcast streams are included.** ArcCast does not host, bundle, or distribute any TV channels, IPTV lists, or copyrighted media. Users are solely responsible for adding their own legal local videos, links, or M3U playlists.
-- Drive safely and obey local traffic laws. Use video playback only when parked or by passengers.
+- **No built-in broadcast streams are included.** ArcCast does not host, bundle, or distribute any TV channels, IPTV lists, or copyrighted media. Users are solely responsible for their own local files, links, or M3U playlists.
+- Drive safely and follow local traffic laws. Use video playback only when parked or by passengers.
 
-## Requirements
+<details>
+<summary><strong>Build from Source</strong></summary>
 
-- Android 10+ (`minSdk = 29`), tested up to Android 16 (`targetSdk = 36`).
-- Android Studio / JDK 17 / Gradle 8.13.
-- Android Auto Desktop Head Unit (DHU) for desktop testing.
-
-## Build
+Requires JDK 17 and Android SDK (API 36):
 
 ```bash
 ./gradlew assembleDebug
-# Release build (with R8 minification & resource shrinking)
 ./gradlew assembleRelease
 ```
 
-### Signed Release Builds (Optional)
-
-To produce a signed `app-release.apk`, create an untracked `keystore.properties` file in the project root:
-
-```properties
-storeFile=/path/to/your-release.jks
-storePassword=your_store_password
-keyAlias=your_alias
-keyPassword=your_key_password
-```
-
-Without `keystore.properties`, `./gradlew assembleRelease` still succeeds and produces an unsigned release APK for CI verification.
-
-## Testing with Android Auto DHU
-
-1. Enable **Developer Mode** in Android Auto settings on your phone, enable **Unknown sources**, and tap **Start head unit server**.
-2. Forward port `5277` and start DHU:
-
-```bash
-adb forward tcp:5277 tcp:5277
-desktop-head-unit
-```
+</details>
 
 ## License
 
