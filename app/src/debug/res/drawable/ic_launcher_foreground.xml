@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#F4F4F5"
+        android:pathData="M37.25,59.44 A17.1,17.1 0 0,1 49.84,73.04 L42.08,77.34 A3.25,3.25 0 0,1 37.25,74.5 Z" />
+    <path
+        android:fillColor="#F4F4F5"
+        android:pathData="M37.25,46.20 A30.1,30.1 0 0,1 61.57,66.54 L53.32,71.11 A20.9,20.9 0 0,0 37.25,55.54 Z" />
+    <path
+        android:fillColor="#F4F4F5"
+        android:pathData="M37.25,42.37 L37.25,33.50 A3.25,3.25 0 0,1 42.08,30.66 L79.08,51.16 A3.25,3.25 0 0,1 79.08,56.84 L64.95,64.67 A33.9,33.9 0 0,0 37.25,42.37 Z" />
+    <!-- Dev badge (amber circle + dark D) inside adaptive icon safe zone -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M70.5,28.3 A7.2,7.2 0 1,0 70.5,42.7 A7.2,7.2 0 1,0 70.5,28.3 Z" />
+    <path
+        android:fillColor="#09090B"
+        android:fillType="evenOdd"
+        android:pathData="M67.8,31.8 H70.4 C72.5,31.8 73.8,33.3 73.8,35.5 C73.8,37.7 72.5,39.2 70.4,39.2 H67.8 Z M69.5,33.4 H70.3 C71.5,33.4 72.1,34.2 72.1,35.5 C72.1,36.8 71.5,37.6 70.3,37.6 H69.5 Z" />
+</vector>

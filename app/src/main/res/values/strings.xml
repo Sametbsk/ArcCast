@@ -146,6 +146,9 @@
     <string name="toast_no_release_yet">No GitHub release published yet</string>
     <string name="toast_update_check_failed">Update check failed: %1$s</string>
     <string name="dialog_update_title">Update Available: %1$s</string>
+    <string name="dialog_update_header">Update Available</string>
+    <string name="dialog_update_source">GitHub Releases</string>
+    <string name="dialog_update_size_format">%1$.1f MB · GitHub Releases</string>
     <string name="dialog_update_no_notes">A newer version of ArcCast is available on GitHub.</string>
     <string name="btn_download_install">Download &amp; Install</string>
     <string name="btn_open_release_page">Open GitHub</string>

@@ -15,24 +15,32 @@ import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.BackgroundColorSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.text.style.StyleSpan
+import android.text.style.TypefaceSpan
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.SeekBar
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.autocast.player.BuildConfig
 import com.autocast.player.R
 import com.autocast.player.core.AppSettings
 import com.autocast.player.core.CarCastController
@@ -44,6 +52,8 @@ import com.autocast.player.databinding.DialogAddChannelBinding
 import com.autocast.player.databinding.DialogImportM3uUrlBinding
 import com.autocast.player.databinding.DialogObsidianConfirmBinding
 import com.autocast.player.databinding.DialogQualityPickerBinding
+import com.autocast.player.databinding.DialogUpdateAvailableBinding
+import com.autocast.player.databinding.DialogUpdateDownloadBinding
 import com.autocast.player.databinding.ItemActionOptionBinding
 import com.autocast.player.databinding.ItemQualityOptionBinding
 import com.autocast.player.service.ClipboardCastTileService
@@ -259,8 +269,45 @@ class MainActivity : AppCompatActivity() {
             startSpotlightTour()
         }
 
+        setupDevLanguageSwitcher()
+
         val versionName = currentVersionName()
         binding.tvAppVersion.text = "ArcCast · v$versionName"
+    }
+
+    private fun setupDevLanguageSwitcher() {
+        if (!BuildConfig.DEBUG) {
+            binding.devLanguageCard.visibility = View.GONE
+            return
+        }
+        binding.devLanguageCard.visibility = View.VISIBLE
+
+        val tag = AppCompatDelegate.getApplicationLocales().toLanguageTags().lowercase(Locale.US)
+        val activeBg = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.accent_bg))
+        val activeFg = ContextCompat.getColor(this, R.color.accent_fg)
+        val inactiveBg = ColorStateList.valueOf(ContextCompat.getColor(this, R.color.bg_pill))
+        val inactiveFg = ContextCompat.getColor(this, R.color.text_secondary)
+
+        fun stylePill(button: MaterialButton, active: Boolean) {
+            button.backgroundTintList = if (active) activeBg else inactiveBg
+            button.setTextColor(if (active) activeFg else inactiveFg)
+        }
+
+        val isEn = tag.startsWith("en")
+        val isTr = tag.startsWith("tr")
+        stylePill(binding.btnLangSystem, !isEn && !isTr)
+        stylePill(binding.btnLangEn, isEn)
+        stylePill(binding.btnLangTr, isTr)
+
+        binding.btnLangSystem.setOnClickListener {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.getEmptyLocaleList())
+        }
+        binding.btnLangEn.setOnClickListener {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("en"))
+        }
+        binding.btnLangTr.setOnClickListener {
+            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags("tr"))
+        }
     }
 
     private fun showOnboardingIfFirstLaunch() {
@@ -391,54 +438,161 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showUpdateAvailableDialog(release: UpdateChecker.ReleaseInfo) {
-        val notes = release.releaseNotes.ifBlank { getString(R.string.dialog_update_no_notes) }
-        val builder = MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.dialog_update_title, release.tagName))
-            .setMessage(notes)
-            .setNegativeButton(R.string.btn_later, null)
+        val dialogBinding = DialogUpdateAvailableBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        dialogBinding.tvUpdateVersionBadge.text = release.tagName
+        dialogBinding.tvUpdateMeta.text = if (release.apkSizeBytes > 0L) {
+            getString(R.string.dialog_update_size_format, release.apkSizeBytes / (1024f * 1024f))
+        } else {
+            getString(R.string.dialog_update_source)
+        }
+
+        val rawNotes = release.releaseNotes.ifBlank { getString(R.string.dialog_update_no_notes) }
+        dialogBinding.tvUpdateNotes.text = formatMarkdownNotes(rawNotes)
+
+        val maxNotesHeight = (resources.displayMetrics.heightPixels * 0.45f).toInt()
+        dialogBinding.svUpdateNotes.post {
+            if (dialogBinding.tvUpdateNotes.height > maxNotesHeight) {
+                dialogBinding.svUpdateNotes.layoutParams = dialogBinding.svUpdateNotes.layoutParams.apply {
+                    height = maxNotesHeight
+                }
+            }
+        }
+
+        dialogBinding.btnUpdateLater.setOnClickListener { dialog.dismiss() }
 
         if (!release.apkDownloadUrl.isNullOrBlank()) {
-            builder.setPositiveButton(R.string.btn_download_install) { _, _ ->
+            dialogBinding.btnUpdateAction.setText(R.string.btn_download_install)
+            dialogBinding.btnUpdateAction.setOnClickListener {
+                dialog.dismiss()
                 startApkDownloadAndInstall(release)
             }
         } else {
-            builder.setPositiveButton(R.string.btn_open_release_page) { _, _ ->
+            dialogBinding.btnUpdateAction.setText(R.string.btn_open_release_page)
+            dialogBinding.btnUpdateAction.setOnClickListener {
+                dialog.dismiss()
                 runCatching {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.htmlUrl)))
                 }
             }
         }
-        builder.show()
+
+        dialog.show()
+    }
+
+    private fun formatMarkdownNotes(markdown: String): CharSequence {
+        val textPrimary = ContextCompat.getColor(this, R.color.text_primary)
+        val pillBg = ContextCompat.getColor(this, R.color.bg_pill)
+        val sb = SpannableStringBuilder()
+        val lines = markdown.trim().split(Regex("\\r?\\n"))
+        var prevBlank = false
+
+        lines.forEach { rawLine ->
+            val trimmed = rawLine.trim()
+            if (trimmed.isEmpty()) {
+                if (!prevBlank && sb.isNotEmpty()) {
+                    sb.append("\n")
+                    prevBlank = true
+                }
+                return@forEach
+            }
+            prevBlank = false
+            if (sb.isNotEmpty()) sb.append("\n")
+
+            val headingMatch = Regex("^#{1,6}\\s+(.+)$").matchEntire(trimmed)
+            val bulletMatch = Regex("^[-*+]\\s+(.+)$").matchEntire(trimmed)
+            when {
+                headingMatch != null -> {
+                    val start = sb.length
+                    appendInlineMarkdown(sb, headingMatch.groupValues[1], textPrimary, pillBg)
+                    val end = sb.length
+                    if (end > start) {
+                        sb.setSpan(StyleSpan(Typeface.BOLD), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        sb.setSpan(ForegroundColorSpan(textPrimary), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        sb.setSpan(RelativeSizeSpan(1.06f), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                }
+                bulletMatch != null -> {
+                    sb.append("•  ")
+                    appendInlineMarkdown(sb, bulletMatch.groupValues[1], textPrimary, pillBg)
+                }
+                else -> {
+                    appendInlineMarkdown(sb, trimmed, textPrimary, pillBg)
+                }
+            }
+        }
+        return sb
+    }
+
+    private fun appendInlineMarkdown(
+        sb: SpannableStringBuilder,
+        text: String,
+        textPrimary: Int,
+        codeBg: Int
+    ) {
+        val tokenRegex = Regex("""(\*\*(.+?)\*\*|__(.+?)__|`([^`]+)`|\[([^\]]+)]\(([^)]+)\)|\*(?!\s)(.+?)(?<!\s)\*)""")
+        var cursor = 0
+        for (match in tokenRegex.findAll(text)) {
+            if (match.range.first > cursor) {
+                sb.append(text.substring(cursor, match.range.first))
+            }
+            val start = sb.length
+            when {
+                match.groups[2] != null || match.groups[3] != null -> {
+                    val content = match.groups[2]?.value ?: match.groups[3]?.value.orEmpty()
+                    sb.append(content)
+                    sb.setSpan(StyleSpan(Typeface.BOLD), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(ForegroundColorSpan(textPrimary), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                match.groups[4] != null -> {
+                    val content = match.groups[4]?.value.orEmpty()
+                    sb.append(" ").append(content).append(" ")
+                    sb.setSpan(TypefaceSpan("monospace"), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(ForegroundColorSpan(textPrimary), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    sb.setSpan(BackgroundColorSpan(codeBg), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+                match.groups[5] != null -> {
+                    sb.append(match.groups[5]?.value.orEmpty())
+                }
+                match.groups[7] != null -> {
+                    sb.append(match.groups[7]?.value.orEmpty())
+                    sb.setSpan(StyleSpan(Typeface.ITALIC), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+            cursor = match.range.last + 1
+        }
+        if (cursor < text.length) {
+            sb.append(text.substring(cursor))
+        }
     }
 
     private fun startApkDownloadAndInstall(release: UpdateChecker.ReleaseInfo) {
-        val container = createDialogContainer()
-        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            isIndeterminate = true
-            max = 100
-        }
-        val progressLabel = TextView(this).apply {
-            text = getString(R.string.dialog_downloading_progress, 0)
-            setPadding(0, (8 * resources.displayMetrics.density).toInt(), 0, 0)
-        }
-        container.addView(progressBar)
-        container.addView(progressLabel)
+        val dialogBinding = DialogUpdateDownloadBinding.inflate(layoutInflater)
+        dialogBinding.tvDownloadFile.text = release.apkFileName
+        dialogBinding.tvDownloadPercent.text = getString(R.string.dialog_downloading_progress, 0)
+        dialogBinding.pbDownloadProgress.isIndeterminate = true
 
         val dialog = MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.dialog_downloading_update)
-            .setView(container)
+            .setView(dialogBinding.root)
             .setCancelable(false)
-            .show()
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.show()
 
         lifecycleScope.launch {
             try {
                 val apkFile = UpdateChecker.downloadApk(this@MainActivity, release) { pct ->
                     if (pct < 0) {
-                        progressBar.isIndeterminate = true
+                        dialogBinding.pbDownloadProgress.isIndeterminate = true
                     } else {
-                        progressBar.isIndeterminate = false
-                        progressBar.progress = pct
-                        progressLabel.text = getString(R.string.dialog_downloading_progress, pct)
+                        dialogBinding.pbDownloadProgress.isIndeterminate = false
+                        dialogBinding.pbDownloadProgress.progress = pct
+                        dialogBinding.tvDownloadPercent.text =
+                            getString(R.string.dialog_downloading_progress, pct)
                     }
                 }
                 if (dialog.isShowing) dialog.dismiss()
@@ -886,15 +1040,6 @@ class MainActivity : AppCompatActivity() {
             onConfirm()
         }
         dialog.show()
-    }
-
-    private fun createDialogContainer(): LinearLayout {
-        val padH = (20 * resources.displayMetrics.density).toInt()
-        val padV = (10 * resources.displayMetrics.density).toInt()
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(padH, padV, padH, padV)
-        }
     }
 
     private fun observeTvChannels() {
