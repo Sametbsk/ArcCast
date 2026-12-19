@@ -45,6 +45,7 @@ class CarPresentation(
 
     private var carWebView: CarWebView? = null
     private var lastLoadedRequestId: Long = -1L
+    private var userToggledCaptionsRequestId: Long = -1L
     private var pendingStartSec: Double = 0.0
 
     private var customView: View? = null
@@ -467,6 +468,7 @@ class CarPresentation(
             })();
         """.trimIndent()
         view.evaluateJavascript(js, null)
+        disableCaptionsIfDefault(view)
 
         unmuteJob?.cancel()
         unmuteJob = scope.launch {
@@ -474,12 +476,42 @@ class CarPresentation(
                 delay(waitMs)
                 if (carWebView !== view) return@launch
                 applyCinemaMode(view)
+                disableCaptionsIfDefault(view)
                 if (CastIntentHelper.isYouTubeUrl(CarCastController.state.value.webUrl)) {
                     applyPreferredQuality(view, CarCastController.state.value.preferredQuality)
                 }
                 probeAndTapUnmute(view)
             }
         }
+    }
+
+    private fun disableCaptionsIfDefault(wv: WebView) {
+        if (userToggledCaptionsRequestId == lastLoadedRequestId) return
+        val js = """
+            (function() {
+                try {
+                    var player = document.getElementById('movie_player');
+                    if (player && typeof player.setOption === 'function') {
+                        player.setOption('captions', 'track', {});
+                        if (typeof player.unloadModule === 'function') {
+                            player.unloadModule('captions');
+                        }
+                    }
+                    var ccBtns = document.querySelectorAll('.ytp-subtitles-button[aria-pressed="true"], .ytm-closed-captioning-button[aria-pressed="true"]');
+                    for (var i = 0; i < ccBtns.length; i++) {
+                        try { ccBtns[i].click(); } catch (e) {}
+                    }
+                    var v = document.querySelector('video.autocast-primary-video') || document.querySelector('video');
+                    if (v && v.textTracks) {
+                        for (var j = 0; j < v.textTracks.length; j++) {
+                            v.textTracks[j].mode = 'disabled';
+                        }
+                    }
+                } catch (e) {}
+            })();
+        """.trimIndent()
+        wv.evaluateJavascript(js, null)
+        CarCastController.updateWebCaptions(false)
     }
 
     private fun applyCinemaMode(wv: WebView) {
@@ -848,6 +880,7 @@ class CarPresentation(
                 )
             }
             CarCastController.WebCommand.ToggleCaptions -> {
+                userToggledCaptionsRequestId = lastLoadedRequestId
                 wv.evaluateJavascript(
                     """
                     (function() {

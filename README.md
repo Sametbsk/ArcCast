@@ -1,6 +1,6 @@
 # ArcCast
 
-Minimal, rootless Android Auto video and stream player built with Kotlin, Media3 ExoPlayer, and the Android Car App Library.
+Minimal, rootless Android Auto video and stream player.
 
 ArcCast renders directly onto Android Auto's car display using a private `VirtualDisplay` + `Presentation` — requiring **no root**, **no `AccessibilityService`**, **no `MediaProjection`**, and **no overlay permission**, so playback continues even when your phone screen is turned off.
 
@@ -8,16 +8,23 @@ ArcCast renders directly onto Android Auto's car display using a private `Virtua
 
 1. Download the latest APK from [GitHub Releases](https://github.com/Sametbsk/ArcCast/releases/latest) (Android 10+).
 2. Install the APK on your phone and connect to Android Auto.
-3. If ArcCast does not appear in your car launcher, enable **Unknown sources** in Android Auto developer settings on your phone.
+
+### If ArcCast does not appear in Android Auto
+
+Android Auto hides sideloaded apps by default until **Unknown sources** is enabled:
+
+1. Open **Settings** on your phone and search for **Android Auto** (or go to *Connected devices → Connection preferences → Android Auto*).
+2. Scroll to the bottom and tap **Version** **10 times** until a dialog asks to enable developer settings, then tap **OK**.
+3. Tap the **⋮** menu in the top-right corner and open **Developer settings**.
+4. Turn on **Unknown sources**, then reconnect Android Auto.
 
 ## Features
 
-- **Universal Web Video Casting:** Share links from video apps or browsers; site headers and banners are hidden for clean fullscreen playback.
+- **Universal Web Video Casting:** Share links from video apps or browsers for clean fullscreen playback on your car display.
 - **Silent Share:** Keep using your current app while the shared video opens on the car display in the background.
 - **One-Tap Clipboard Casting:** Send copied links via the Quick Settings tile or the active playback notification.
-- **Local Video & Bring-Your-Own Live TV:** Play local videos or import your own M3U/M3U8 playlist links/files with favorites, search, and auto-reconnect.
+- **Local Video & Bring-Your-Own Live TV:** Play local videos or import your own M3U/M3U8 playlist links or files with favorites and search.
 - **In-App Updates:** Optional automatic update checks against GitHub Releases.
-- **Obsidian Cinema UI:** DayNight theme, Adaptive Icon, loading/error overlays, and English + Turkish localization.
 
 ## Disclaimer
 

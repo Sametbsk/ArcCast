@@ -8,23 +8,22 @@ import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
-import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
-import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -40,6 +39,13 @@ import com.autocast.player.core.CarCastController
 import com.autocast.player.core.CastIntentHelper
 import com.autocast.player.core.UpdateChecker
 import com.autocast.player.databinding.ActivityMainBinding
+import com.autocast.player.databinding.DialogActionMenuBinding
+import com.autocast.player.databinding.DialogAddChannelBinding
+import com.autocast.player.databinding.DialogImportM3uUrlBinding
+import com.autocast.player.databinding.DialogObsidianConfirmBinding
+import com.autocast.player.databinding.DialogQualityPickerBinding
+import com.autocast.player.databinding.ItemActionOptionBinding
+import com.autocast.player.databinding.ItemQualityOptionBinding
 import com.autocast.player.service.ClipboardCastTileService
 import com.autocast.player.tv.TvChannel
 import com.autocast.player.tv.TvChannelRepository
@@ -104,6 +110,19 @@ class MainActivity : AppCompatActivity() {
         observeTvChannels()
         startPositionUpdater()
         scheduleAutoUpdateCheck()
+        showOnboardingIfFirstLaunch()
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (binding.spotlightOverlay.visibility == View.VISIBLE) {
+                    binding.spotlightOverlay.dismiss(notifyComplete = true)
+                } else {
+                    isEnabled = false
+                    onBackPressedDispatcher.onBackPressed()
+                    isEnabled = true
+                }
+            }
+        })
     }
 
     override fun onResume() {
@@ -118,7 +137,7 @@ class MainActivity : AppCompatActivity() {
             isAppearanceLightStatusBars = !isNight
             isAppearanceLightNavigationBars = !isNight
         }
-        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(binding.mainContent) { v, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or
                     WindowInsetsCompat.Type.displayCutout() or
@@ -127,7 +146,7 @@ class MainActivity : AppCompatActivity() {
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
         }
-        ViewCompat.requestApplyInsets(binding.root)
+        ViewCompat.requestApplyInsets(binding.mainContent)
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -236,8 +255,86 @@ class MainActivity : AppCompatActivity() {
             checkForUpdates(manual = true)
         }
 
+        binding.btnShowTour.setOnClickListener {
+            startSpotlightTour()
+        }
+
         val versionName = currentVersionName()
         binding.tvAppVersion.text = "ArcCast · v$versionName"
+    }
+
+    private fun showOnboardingIfFirstLaunch() {
+        binding.root.post {
+            if (!isFinishing && !isDestroyed && !AppSettings.isOnboardingCompleted()) {
+                startSpotlightTour()
+            }
+        }
+    }
+
+    private fun startSpotlightTour() {
+        val steps = listOf(
+            SpotlightTourView.TourStep(
+                title = getString(R.string.tour_1_title),
+                body = getString(R.string.tour_1_body),
+                targetProvider = { binding.connectionStatusBar },
+                onBeforeShow = {
+                    selectBottomTab(BottomTab.CAST)
+                    binding.castPage.scrollTo(0, 0)
+                },
+                cornerRadiusDp = 24f
+            ),
+            SpotlightTourView.TourStep(
+                title = getString(R.string.tour_2_title),
+                body = getString(R.string.tour_2_body),
+                targetProvider = { binding.quickCastDock },
+                onBeforeShow = {
+                    selectBottomTab(BottomTab.CAST)
+                    binding.castPage.post {
+                        binding.castPage.scrollTo(0, binding.quickCastDock.bottom)
+                    }
+                },
+                cornerRadiusDp = 22f
+            ),
+            SpotlightTourView.TourStep(
+                title = getString(R.string.tour_3_title),
+                body = getString(R.string.tour_3_body),
+                targetProvider = { binding.btnAddChannel },
+                onBeforeShow = {
+                    selectBottomTab(BottomTab.LIVE_TV)
+                },
+                cornerRadiusDp = 22f
+            ),
+            SpotlightTourView.TourStep(
+                title = getString(R.string.tour_4_title),
+                body = getString(R.string.tour_4_body),
+                targetProvider = { binding.quickShareCard },
+                onBeforeShow = {
+                    selectBottomTab(BottomTab.SETTINGS)
+                    binding.settingsPage.scrollTo(0, 0)
+                },
+                cornerRadiusDp = 22f
+            ),
+            SpotlightTourView.TourStep(
+                title = getString(R.string.tour_5_title),
+                body = getString(R.string.tour_5_body),
+                targetProvider = { binding.batteryCard },
+                onBeforeShow = {
+                    selectBottomTab(BottomTab.SETTINGS)
+                    binding.settingsPage.post {
+                        val targetY = (binding.batteryCard.top - (24 * resources.displayMetrics.density).toInt())
+                            .coerceAtLeast(0)
+                        binding.settingsPage.scrollTo(0, targetY)
+                    }
+                },
+                cornerRadiusDp = 22f
+            )
+        )
+
+        binding.spotlightOverlay.start(steps) {
+            AppSettings.setOnboardingCompleted(true)
+            selectBottomTab(BottomTab.CAST)
+            binding.castPage.scrollTo(0, 0)
+        }
     }
 
     private fun currentVersionName(): String =
@@ -534,95 +631,162 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showAddChannelMenu() {
-        val hasChannels = TvChannelRepository.channels.value.isNotEmpty()
-        val options = if (hasChannels) {
-            arrayOf(
-                getString(R.string.option_import_m3u_url),
-                getString(R.string.option_import_m3u_file),
-                getString(R.string.option_add_single_channel),
-                getString(R.string.option_clear_all_channels)
-            )
-        } else {
-            arrayOf(
-                getString(R.string.option_import_m3u_url),
-                getString(R.string.option_import_m3u_file),
-                getString(R.string.option_add_single_channel)
+        val dialogBinding = DialogActionMenuBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        dialogBinding.tvActionMenuTitle.setText(R.string.dialog_add_channel_title)
+        dialogBinding.tvActionMenuSubtitle.setText(R.string.dialog_add_channel_subtitle)
+
+        data class MenuEntry(
+            val iconRes: Int,
+            val titleRes: Int,
+            val descRes: Int,
+            val danger: Boolean = false,
+            val onClick: () -> Unit
+        )
+
+        val entries = mutableListOf(
+            MenuEntry(
+                R.drawable.ic_paste,
+                R.string.option_import_m3u_url,
+                R.string.option_import_m3u_url_desc
+            ) { showImportM3uUrlDialog() },
+            MenuEntry(
+                R.drawable.ic_video_file,
+                R.string.option_import_m3u_file,
+                R.string.option_import_m3u_file_desc
+            ) { m3uPickerLauncher.launch(arrayOf("*/*")) },
+            MenuEntry(
+                R.drawable.ic_add,
+                R.string.option_add_single_channel,
+                R.string.option_add_single_channel_desc
+            ) { showAddSingleChannelDialog() }
+        )
+        if (TvChannelRepository.channels.value.isNotEmpty()) {
+            entries.add(
+                MenuEntry(
+                    R.drawable.ic_stop,
+                    R.string.option_clear_all_channels,
+                    R.string.option_clear_all_channels_desc,
+                    danger = true
+                ) { confirmClearAllChannels() }
             )
         }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.dialog_add_channel_title)
-            .setItems(options) { _, which ->
-                when (which) {
-                    0 -> showImportM3uUrlDialog()
-                    1 -> m3uPickerLauncher.launch(arrayOf("*/*"))
-                    2 -> showAddSingleChannelDialog()
-                    3 -> confirmClearAllChannels()
-                }
+
+        val textPrimary = ContextCompat.getColor(this, R.color.text_primary)
+        val textSecondary = ContextCompat.getColor(this, R.color.text_secondary)
+        val dangerColor = ContextCompat.getColor(this, R.color.status_danger)
+
+        entries.forEachIndexed { idx, entry ->
+            val row = ItemActionOptionBinding.inflate(
+                layoutInflater,
+                dialogBinding.actionMenuContainer,
+                false
+            )
+            row.ivActionIcon.setImageResource(entry.iconRes)
+            row.tvActionTitle.setText(entry.titleRes)
+            row.tvActionDesc.setText(entry.descRes)
+
+            val tint = if (entry.danger) dangerColor else textPrimary
+            row.ivActionIcon.imageTintList = ColorStateList.valueOf(tint)
+            row.tvActionTitle.setTextColor(tint)
+            row.tvActionDesc.setTextColor(textSecondary)
+
+            row.actionOptionRow.setOnClickListener {
+                dialog.dismiss()
+                entry.onClick()
             }
-            .setNegativeButton(R.string.btn_cancel, null)
-            .show()
+
+            dialogBinding.actionMenuContainer.addView(row.root)
+            if (idx < entries.lastIndex) {
+                addHairlineDivider(dialogBinding.actionMenuContainer)
+            }
+        }
+
+        dialogBinding.btnActionMenuCancel.setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
+    private fun addHairlineDivider(container: LinearLayout) {
+        val dp = resources.displayMetrics.density
+        val divider = View(this).apply {
+            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.stroke_subtle))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp.toInt().coerceAtLeast(1)
+            ).apply {
+                val inset = (20 * dp).toInt()
+                marginStart = inset
+                marginEnd = inset
+            }
+        }
+        container.addView(divider)
     }
 
     private fun confirmClearAllChannels() {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.dialog_clear_all_title)
-            .setMessage(R.string.dialog_clear_all_message)
-            .setPositiveButton(R.string.btn_clear_all) { _, _ ->
-                TvChannelRepository.clearAllChannels()
-                selectedCategory = CATEGORY_ALL
-                Toast.makeText(this, R.string.toast_all_channels_cleared, Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton(R.string.btn_cancel, null)
-            .show()
+        showObsidianConfirmDialog(
+            title = getString(R.string.dialog_clear_all_title),
+            message = getString(R.string.dialog_clear_all_message),
+            positiveLabel = getString(R.string.btn_clear_all)
+        ) {
+            TvChannelRepository.clearAllChannels()
+            selectedCategory = CATEGORY_ALL
+            Toast.makeText(this, R.string.toast_all_channels_cleared, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun showImportM3uUrlDialog() {
-        val container = createDialogContainer()
-        val urlInput = EditText(this).apply {
-            hint = getString(R.string.dialog_m3u_url_hint)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setSingleLine(true)
-        }
-        val replaceCheck = CheckBox(this).apply {
-            text = getString(R.string.dialog_m3u_replace)
-            isChecked = false
-        }
-        container.addView(urlInput)
-        container.addView(replaceCheck)
+        val dialogBinding = DialogImportM3uUrlBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.option_import_m3u_url)
-            .setView(container)
-            .setPositiveButton(R.string.btn_import) { _, _ ->
-                val url = urlInput.text?.toString()?.trim().orEmpty()
-                if (url.isEmpty()) {
-                    Toast.makeText(this, R.string.toast_enter_m3u_url, Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
-                Toast.makeText(this, R.string.toast_downloading_list, Toast.LENGTH_SHORT).show()
-                lifecycleScope.launch {
-                    try {
-                        val count = TvChannelRepository.importFromM3uUrl(url, replaceCheck.isChecked)
-                        val msg = if (count > 0) {
-                            getString(R.string.toast_imported_count, count)
-                        } else {
-                            getString(R.string.toast_no_channels_in_list)
-                        }
-                        Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
-                    } catch (e: Exception) {
-                        Toast.makeText(
-                            this@MainActivity,
-                            getString(
-                                R.string.toast_m3u_download_failed,
-                                e.message ?: getString(R.string.toast_unknown_error)
-                            ),
-                            Toast.LENGTH_LONG
-                        ).show()
+        fun submit() {
+            val url = dialogBinding.etM3uUrl.text?.toString()?.trim().orEmpty()
+            if (url.isEmpty()) {
+                Toast.makeText(this, R.string.toast_enter_m3u_url, Toast.LENGTH_SHORT).show()
+                return
+            }
+            val replace = dialogBinding.switchReplaceM3u.isChecked
+            dialog.dismiss()
+            Toast.makeText(this, R.string.toast_downloading_list, Toast.LENGTH_SHORT).show()
+            lifecycleScope.launch {
+                try {
+                    val count = TvChannelRepository.importFromM3uUrl(url, replace)
+                    val msg = if (count > 0) {
+                        getString(R.string.toast_imported_count, count)
+                    } else {
+                        getString(R.string.toast_no_channels_in_list)
                     }
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(
+                            R.string.toast_m3u_download_failed,
+                            e.message ?: getString(R.string.toast_unknown_error)
+                        ),
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
-            .setNegativeButton(R.string.btn_cancel, null)
-            .show()
+        }
+
+        dialogBinding.etM3uUrl.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_GO) {
+                submit()
+                true
+            } else {
+                false
+            }
+        }
+        dialogBinding.btnM3uCancel.setOnClickListener { dialog.dismiss() }
+        dialogBinding.btnM3uImport.setOnClickListener { submit() }
+        dialog.show()
     }
 
     private fun importM3uFromUri(uri: Uri) {
@@ -652,58 +816,76 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showAddSingleChannelDialog() {
-        val container = createDialogContainer()
-        val nameInput = EditText(this).apply {
-            hint = getString(R.string.dialog_single_name_hint)
-            setSingleLine(true)
-        }
-        val urlInput = EditText(this).apply {
-            hint = getString(R.string.dialog_single_url_hint)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setSingleLine(true)
-        }
-        val catInput = EditText(this).apply {
-            hint = getString(R.string.dialog_single_cat_hint)
-            setSingleLine(true)
-        }
-        container.addView(nameInput)
-        container.addView(urlInput)
-        container.addView(catInput)
+        val dialogBinding = DialogAddChannelBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.option_add_single_channel)
-            .setView(container)
-            .setPositiveButton(R.string.btn_add_channel) { _, _ ->
-                val url = urlInput.text?.toString()?.trim().orEmpty()
-                if (!url.startsWith("http://") && !url.startsWith("https://")) {
-                    Toast.makeText(this, R.string.toast_enter_http_url, Toast.LENGTH_SHORT).show()
-                    return@setPositiveButton
-                }
-                val ch = TvChannelRepository.addChannel(
-                    name = nameInput.text?.toString().orEmpty(),
-                    streamUrl = url,
-                    category = catInput.text?.toString().orEmpty()
-                )
-                Toast.makeText(
-                    this,
-                    getString(R.string.toast_channel_added, ch.name),
-                    Toast.LENGTH_SHORT
-                ).show()
+        fun submit() {
+            val url = dialogBinding.etChannelUrl.text?.toString()?.trim().orEmpty()
+            if (!url.startsWith("http://") && !url.startsWith("https://")) {
+                Toast.makeText(this, R.string.toast_enter_http_url, Toast.LENGTH_SHORT).show()
+                return
             }
-            .setNegativeButton(R.string.btn_cancel, null)
-            .show()
+            val ch = TvChannelRepository.addChannel(
+                name = dialogBinding.etChannelName.text?.toString().orEmpty(),
+                streamUrl = url,
+                category = dialogBinding.etChannelCategory.text?.toString().orEmpty()
+            )
+            dialog.dismiss()
+            Toast.makeText(
+                this,
+                getString(R.string.toast_channel_added, ch.name),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        dialogBinding.etChannelCategory.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                submit()
+                true
+            } else {
+                false
+            }
+        }
+        dialogBinding.btnChannelCancel.setOnClickListener { dialog.dismiss() }
+        dialogBinding.btnChannelAdd.setOnClickListener { submit() }
+        dialog.show()
     }
 
     private fun confirmDeleteChannel(channel: TvChannel) {
-        MaterialAlertDialogBuilder(this)
-            .setTitle(channel.name)
-            .setMessage(R.string.dialog_remove_channel_message)
-            .setPositiveButton(R.string.btn_remove) { _, _ ->
-                TvChannelRepository.removeChannel(channel.id)
-                Toast.makeText(this, R.string.toast_channel_removed, Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton(R.string.btn_cancel, null)
-            .show()
+        showObsidianConfirmDialog(
+            title = channel.name,
+            message = getString(R.string.dialog_remove_channel_message),
+            positiveLabel = getString(R.string.btn_remove)
+        ) {
+            TvChannelRepository.removeChannel(channel.id)
+            Toast.makeText(this, R.string.toast_channel_removed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showObsidianConfirmDialog(
+        title: String,
+        message: String,
+        positiveLabel: String,
+        onConfirm: () -> Unit
+    ) {
+        val dialogBinding = DialogObsidianConfirmBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        dialogBinding.tvConfirmTitle.text = title
+        dialogBinding.tvConfirmMessage.text = message
+        dialogBinding.btnConfirmPositive.text = positiveLabel
+        dialogBinding.btnConfirmCancel.setOnClickListener { dialog.dismiss() }
+        dialogBinding.btnConfirmPositive.setOnClickListener {
+            dialog.dismiss()
+            onConfirm()
+        }
+        dialog.show()
     }
 
     private fun createDialogContainer(): LinearLayout {
@@ -842,25 +1024,63 @@ class MainActivity : AppCompatActivity() {
     private fun qualityLabel(quality: CarCastController.VideoQuality): String =
         if (quality == CarCastController.VideoQuality.AUTO) getString(R.string.quality_auto) else quality.label
 
-    private fun showQualityDialog() {
-        val qualities = CarCastController.VideoQuality.entries
-        val labels = qualities.map { qualityLabel(it) }.toTypedArray()
-        val currentIdx = qualities.indexOf(CarCastController.state.value.preferredQuality).coerceAtLeast(0)
+    private fun qualityDescription(quality: CarCastController.VideoQuality): String = when (quality) {
+        CarCastController.VideoQuality.AUTO -> getString(R.string.quality_desc_auto)
+        CarCastController.VideoQuality.HD_1080 -> getString(R.string.quality_desc_1080)
+        CarCastController.VideoQuality.HD_720 -> getString(R.string.quality_desc_720)
+        CarCastController.VideoQuality.SD_480 -> getString(R.string.quality_desc_480)
+        CarCastController.VideoQuality.SD_360 -> getString(R.string.quality_desc_360)
+    }
 
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.dialog_quality_title)
-            .setSingleChoiceItems(labels, currentIdx) { dialog, which ->
-                val selected = qualities[which]
-                CarCastController.setPreferredQuality(selected)
+    private fun showQualityDialog() {
+        val dialogBinding = DialogQualityPickerBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        val currentQuality = CarCastController.state.value.preferredQuality
+        val checkColor = ContextCompat.getColor(this, R.color.status_connected)
+        val textPrimary = ContextCompat.getColor(this, R.color.text_primary)
+        val textSecondary = ContextCompat.getColor(this, R.color.text_secondary)
+
+        val qualities = CarCastController.VideoQuality.entries
+        qualities.forEachIndexed { idx, quality ->
+            val item = ItemQualityOptionBinding.inflate(
+                layoutInflater,
+                dialogBinding.qualityOptionsContainer,
+                false
+            )
+            val selected = quality == currentQuality
+            item.tvQualityLabel.text = qualityLabel(quality)
+            item.tvQualityDesc.text = qualityDescription(quality)
+            item.tvQualityLabel.setTextColor(if (selected) checkColor else textPrimary)
+            item.tvQualityLabel.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+            item.tvQualityDesc.setTextColor(textSecondary)
+            item.ivQualityCheck.visibility = if (selected) View.VISIBLE else View.INVISIBLE
+            item.ivQualityCheck.imageTintList = ColorStateList.valueOf(checkColor)
+
+            item.qualityOptionRow.setOnClickListener {
+                CarCastController.setPreferredQuality(quality)
                 Toast.makeText(
                     this,
-                    getString(R.string.toast_quality_selected, qualityLabel(selected)),
+                    getString(R.string.toast_quality_selected, qualityLabel(quality)),
                     Toast.LENGTH_SHORT
                 ).show()
                 dialog.dismiss()
             }
-            .setNegativeButton(R.string.btn_cancel, null)
-            .show()
+
+            dialogBinding.qualityOptionsContainer.addView(item.root)
+            if (idx < qualities.lastIndex) {
+                addHairlineDivider(dialogBinding.qualityOptionsContainer)
+            }
+        }
+
+        dialogBinding.btnQualityCancel.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        dialog.show()
     }
 
     private fun castFromUrl(rawUrl: String, initialTitle: String? = null) {

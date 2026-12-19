@@ -14,6 +14,8 @@
     <color name="status_connected_bg">#1F059669</color>
     <color name="status_idle">#71717A</color>
     <color name="status_danger">#DC2626</color>
+    <color name="status_danger_bg">#14DC2626</color>
+    <color name="status_danger_stroke">#4DDC2626</color>
     <color name="status_ad_bg">#111216</color>
     <color name="status_ad_fg">#FAFAFA</color>
     <color name="track_bg">#D4D4D8</color>

@@ -18,6 +18,7 @@ object AppSettings {
     private const val KEY_NOTIF_PASTE = "notif_paste_enabled"
     private const val KEY_AUTO_UPDATE = "auto_update_check_enabled"
     private const val KEY_LAST_UPDATE_CHECK = "last_update_check_ms"
+    private const val KEY_ONBOARDING_DONE = "onboarding_completed"
     private const val AUTO_UPDATE_INTERVAL_MS = 12L * 60L * 60L * 1000L
 
     data class Settings(
@@ -78,6 +79,13 @@ object AppSettings {
 
     fun markUpdateChecked(nowMs: Long = System.currentTimeMillis()) {
         prefs?.edit()?.putLong(KEY_LAST_UPDATE_CHECK, nowMs)?.apply()
+    }
+
+    fun isOnboardingCompleted(): Boolean =
+        prefs?.getBoolean(KEY_ONBOARDING_DONE, false) ?: false
+
+    fun setOnboardingCompleted(completed: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_ONBOARDING_DONE, completed)?.apply()
     }
 
     private fun syncQuickTileComponent(context: Context, enabled: Boolean) {

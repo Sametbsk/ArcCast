@@ -107,7 +107,7 @@ object TvChannelRepository {
                 connectTimeout = 12_000
                 readTimeout = 12_000
                 requestMethod = "GET"
-                setRequestProperty("User-Agent", "ArcCast/1.0.0")
+                setRequestProperty("User-Agent", "ArcCast/1.1.0")
             }
             try {
                 val code = conn.responseCode
