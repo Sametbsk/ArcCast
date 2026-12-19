@@ -4,6 +4,29 @@ Minimal, rootless Android Auto video and stream player.
 
 ArcCast renders directly onto Android Auto's car display using a private `VirtualDisplay` + `Presentation` — requiring **no root**, **no `AccessibilityService`**, **no `MediaProjection`**, and **no overlay permission**, so playback continues even when your phone screen is turned off.
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/car-playback.jpg" width="680" alt="ArcCast playing video on Android Auto" />
+  <br />
+  <sub><em>Android Auto car display</em></sub>
+</p>
+
+<table align="center">
+  <tr>
+    <td align="center">
+      <img src="docs/screenshots/phone-cast.png" width="260" alt="ArcCast playback controller" />
+      <br />
+      <sub>Playback controller</sub>
+    </td>
+    <td align="center">
+      <img src="docs/screenshots/phone-live-tv.png" width="260" alt="ArcCast Live TV M3U importer" />
+      <br />
+      <sub>Live TV (M3U)</sub>
+    </td>
+  </tr>
+</table>
+
 ## Download & Install
 
 1. Download the latest APK from [GitHub Releases](https://github.com/Sametbsk/ArcCast/releases/latest) (Android 10+).
@@ -24,7 +47,7 @@ Android Auto hides sideloaded apps by default until **Unknown sources** is enabl
 - **Silent Share:** Keep using your current app while the shared video opens on the car display in the background.
 - **One-Tap Clipboard Casting:** Send copied links via the Quick Settings tile or the active playback notification.
 - **Local Video & Bring-Your-Own Live TV:** Play local videos or import your own M3U/M3U8 playlist links or files with favorites and search.
-- **In-App Updates:** Optional automatic update checks against GitHub Releases.
+- **In-App Updates:** Optional automatic update checks with one-tap download and install from GitHub Releases.
 
 ## Disclaimer
 
