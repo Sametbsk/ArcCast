@@ -1,0 +1,105 @@
+package com.autocast.player.core
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.service.quicksettings.TileService
+import com.autocast.player.service.ClipboardCastTileService
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+object AppSettings {
+
+    private const val PREFS_NAME = "autocast_settings"
+    private const val KEY_SILENT_SHARE = "silent_share_enabled"
+    private const val KEY_QUICK_TILE = "quick_tile_enabled"
+    private const val KEY_NOTIF_PASTE = "notif_paste_enabled"
+    private const val KEY_AUTO_UPDATE = "auto_update_check_enabled"
+    private const val KEY_LAST_UPDATE_CHECK = "last_update_check_ms"
+    private const val AUTO_UPDATE_INTERVAL_MS = 12L * 60L * 60L * 1000L
+
+    data class Settings(
+        val silentShareEnabled: Boolean = true,
+        val quickTileEnabled: Boolean = true,
+        val notificationPasteActionEnabled: Boolean = true,
+        val autoUpdateCheckEnabled: Boolean = true
+    )
+
+    private var appContext: Context? = null
+    private var prefs: SharedPreferences? = null
+
+    private val _settings = MutableStateFlow(Settings())
+    val settings: StateFlow<Settings> = _settings.asStateFlow()
+
+    fun init(context: Context) {
+        val ctx = context.applicationContext
+        appContext = ctx
+        val sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs = sp
+
+        val loaded = Settings(
+            silentShareEnabled = sp.getBoolean(KEY_SILENT_SHARE, true),
+            quickTileEnabled = sp.getBoolean(KEY_QUICK_TILE, true),
+            notificationPasteActionEnabled = sp.getBoolean(KEY_NOTIF_PASTE, true),
+            autoUpdateCheckEnabled = sp.getBoolean(KEY_AUTO_UPDATE, true)
+        )
+        _settings.value = loaded
+        syncQuickTileComponent(ctx, loaded.quickTileEnabled)
+    }
+
+    fun setSilentShareEnabled(enabled: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_SILENT_SHARE, enabled)?.apply()
+        _settings.value = _settings.value.copy(silentShareEnabled = enabled)
+    }
+
+    fun setQuickTileEnabled(enabled: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_QUICK_TILE, enabled)?.apply()
+        _settings.value = _settings.value.copy(quickTileEnabled = enabled)
+        appContext?.let { syncQuickTileComponent(it, enabled) }
+    }
+
+    fun setNotificationPasteActionEnabled(enabled: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_NOTIF_PASTE, enabled)?.apply()
+        _settings.value = _settings.value.copy(notificationPasteActionEnabled = enabled)
+        CarCastController.onNotificationUpdate?.invoke()
+    }
+
+    fun setAutoUpdateCheckEnabled(enabled: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_AUTO_UPDATE, enabled)?.apply()
+        _settings.value = _settings.value.copy(autoUpdateCheckEnabled = enabled)
+    }
+
+    fun shouldAutoCheckUpdate(nowMs: Long = System.currentTimeMillis()): Boolean {
+        val last = prefs?.getLong(KEY_LAST_UPDATE_CHECK, 0L) ?: 0L
+        return (nowMs - last) >= AUTO_UPDATE_INTERVAL_MS
+    }
+
+    fun markUpdateChecked(nowMs: Long = System.currentTimeMillis()) {
+        prefs?.edit()?.putLong(KEY_LAST_UPDATE_CHECK, nowMs)?.apply()
+    }
+
+    private fun syncQuickTileComponent(context: Context, enabled: Boolean) {
+        val component = ComponentName(context, ClipboardCastTileService::class.java)
+        try {
+            val newState = if (enabled) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            context.packageManager.setComponentEnabledSetting(
+                component,
+                newState,
+                PackageManager.DONT_KILL_APP
+            )
+        } catch (_: Exception) {
+        }
+        if (enabled) {
+            try {
+                TileService.requestListeningState(context, component)
+            } catch (_: Exception) {
+            }
+        }
+    }
+}

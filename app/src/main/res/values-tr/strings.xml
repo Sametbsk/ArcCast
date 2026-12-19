@@ -1,0 +1,171 @@
+<resources>
+    <string name="app_name">ArcCast</string>
+
+    <!-- Car Screen -->
+    <string name="car_standby_title">ArcCast Hazır</string>
+    <string name="car_standby_subtitle">Herhangi bir uygulamadan Paylaş → ArcCast seçin</string>
+    <string name="car_waiting">Araç Bağlantısı Bekleniyor</string>
+    <string name="car_connected_format">Araç Bağlı · %1$d×%2$d</string>
+    <string name="car_loading_title">Video Yükleniyor</string>
+    <string name="car_loading_title_lower">Video yükleniyor…</string>
+    <string name="car_loading_subtitle">Araç ekranına hazırlanıyor…</string>
+    <string name="car_loading_live_tv">Canlı TV</string>
+    <string name="car_loading_live_subtitle">Canlı yayın bağlanıyor…</string>
+    <string name="car_loading_video_subtitle">Video hazırlanıyor…</string>
+    <string name="car_loading_source_subtitle">%1$s hazırlanıyor…</string>
+    <string name="car_loading_reloading">Yeniden yükleniyor…</string>
+    <string name="car_web_error_title">Sayfa Yüklenemedi</string>
+    <string name="car_web_error_subtitle">İnternet bağlantınızı kontrol edip telefondan Yenile\'ye basın.</string>
+    <string name="car_web_error_network">İnternet bağlantısı kurulamadı. Bağlantıyı kontrol edip telefondan Yenile\'ye basın.</string>
+    <string name="car_web_error_timeout">Bağlantı zaman aşımına uğradı. Telefondan Yenile\'ye basabilirsiniz.</string>
+    <string name="car_web_error_ssl">Güvenli bağlantı kurulamadı. Farklı bir kaynak deneyebilirsiniz.</string>
+    <string name="car_web_error_generic">Sayfa yüklenemedi (%1$d). Telefondan Yenile\'ye basabilirsiniz.</string>
+
+    <!-- Main Controls -->
+    <string name="btn_pick_video_short">Video Seç</string>
+    <string name="btn_paste_cast">Panodan Gönder</string>
+    <string name="btn_play">Oynat</string>
+    <string name="btn_pause">Duraklat</string>
+    <string name="btn_stop">Durdur</string>
+    <string name="btn_send">Gönder</string>
+    <string name="btn_cancel">İptal</string>
+    <string name="btn_unmute">Sesi Aç</string>
+    <string name="btn_mute">Sessize Al</string>
+    <string name="btn_captions_on">Altyazı Açık</string>
+    <string name="btn_captions_off">Altyazı</string>
+    <string name="btn_quality_prefix">Kalite</string>
+    <string name="btn_quality_default">Kalite: Otomatik</string>
+    <string name="quality_auto">Otomatik</string>
+    <string name="dialog_quality_title">Video Kalitesi Seçin</string>
+    <string name="btn_skip_ad">Reklamı Atla</string>
+    <string name="btn_reload">Yenile</string>
+    <string name="hint_smart_url">Link yapıştır…</string>
+    <string name="idle_ready">Hazır</string>
+    <string name="share_guide">Video uygulamaları, tarayıcı veya galeriden Paylaş → ArcCast seçin.</string>
+    <string name="no_active_media">Araçta oynatılan içerik yok</string>
+    <string name="cd_seek_back_10">10 saniye geri</string>
+    <string name="cd_seek_fwd_10">10 saniye ileri</string>
+    <string name="source_local_video">Yerel Video</string>
+    <string name="source_web">Web</string>
+    <string name="title_local_video">Yerel Video</string>
+    <string name="title_shared_video">Paylaşılan Video</string>
+    <string name="title_playing_on_car">Araç ekranında oynatılıyor</string>
+
+    <!-- Status Badges -->
+    <string name="badge_live">Yayında</string>
+    <string name="badge_paused">Durdu</string>
+    <string name="badge_ready">Hazır</string>
+    <string name="badge_ad">Reklam</string>
+    <string name="badge_live_tv">CANLI</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_cast">Yansıt</string>
+    <string name="nav_live_tv">Canlı TV</string>
+    <string name="nav_settings">Ayarlar</string>
+
+    <!-- Live TV & M3U -->
+    <string name="btn_prev_channel">Önceki</string>
+    <string name="btn_next_channel">Sonraki</string>
+    <string name="btn_add_channel">Ekle</string>
+    <string name="hint_search_channel">Kanal ara…</string>
+    <string name="empty_channels">Eşleşen kanal bulunamadı.</string>
+    <string name="empty_channels_title">Henüz Kanal Eklenmedi</string>
+    <string name="empty_channels_guide">Canlı TV izlemek için kendi M3U listenizi link veya dosya olarak içe aktarın.</string>
+    <string name="btn_import_m3u_url">M3U Linki</string>
+    <string name="btn_import_m3u_file">M3U Dosyası</string>
+    <string name="category_all">Tümü</string>
+    <string name="category_favorites">Favoriler</string>
+    <string name="dialog_add_channel_title">Kanal / Liste Ekle</string>
+    <string name="option_import_m3u_url">M3U Linki İçe Aktar</string>
+    <string name="option_import_m3u_file">M3U Dosyası Seç</string>
+    <string name="option_add_single_channel">Tek Kanal Ekle</string>
+    <string name="option_clear_all_channels">Tüm Kanalları Temizle</string>
+    <string name="dialog_m3u_url_hint">https://ornek.com/liste.m3u</string>
+    <string name="dialog_m3u_replace">Mevcut listeyi değiştir (yoksa ekle)</string>
+    <string name="btn_import">İçe Aktar</string>
+    <string name="toast_enter_m3u_url">Lütfen bir M3U linki girin</string>
+    <string name="toast_downloading_list">Liste indiriliyor…</string>
+    <string name="toast_imported_count">%1$d kanal içe aktarıldı</string>
+    <string name="toast_added_count">%1$d kanal eklendi</string>
+    <string name="toast_no_channels_in_list">Listede geçerli kanal bulunamadı</string>
+    <string name="toast_no_channels_in_file">Dosyada geçerli kanal bulunamadı</string>
+    <string name="toast_m3u_download_failed">M3U indirilemedi: %1$s</string>
+    <string name="toast_m3u_read_failed">M3U okunamadı: %1$s</string>
+    <string name="toast_unknown_error">Bilinmeyen hata</string>
+    <string name="dialog_single_name_hint">Kanal adı</string>
+    <string name="dialog_single_url_hint">Yayın URL (.m3u8 / .mpd / .mp4)</string>
+    <string name="dialog_single_cat_hint">Kategori (ör. Haber, Spor, Müzik)</string>
+    <string name="toast_enter_http_url">Geçerli bir http/https yayın adresi girin</string>
+    <string name="toast_channel_added">%1$s eklendi</string>
+    <string name="toast_channel_opening">%1$s açılıyor…</string>
+    <string name="dialog_remove_channel_message">Bu kanal listeden kaldırılsın mı?</string>
+    <string name="btn_remove">Kaldır</string>
+    <string name="toast_channel_removed">Kanal kaldırıldı</string>
+    <string name="dialog_clear_all_title">Tüm Kanalları Temizle</string>
+    <string name="dialog_clear_all_message">Kayıtlı tüm kanallar ve favoriler silinsin mi?</string>
+    <string name="btn_clear_all">Tümünü Sil</string>
+    <string name="toast_all_channels_cleared">Tüm kanallar temizlendi</string>
+
+    <!-- Settings -->
+    <string name="settings_section_quick_share">Hızlı Paylaşım &amp; Kısayollar</string>
+    <string name="setting_silent_share_title">Uygulamadan Çıkma (Sessiz Paylaşım)</string>
+    <string name="setting_silent_share_desc">Herhangi bir uygulamadan link veya video paylaştığınızda ArcCast açılmaz, içerik arka planda araç ekranına gönderilir.</string>
+    <string name="setting_quick_tile_title">Hızlı Ayarlar Karosu</string>
+    <string name="setting_quick_tile_desc">Üst panelden tek dokunuşla panodaki video veya site bağlantısını araç ekranına gönderir.</string>
+    <string name="btn_add_quick_tile">Üst Panele Karo Ekle</string>
+    <string name="setting_notif_paste_title">Bildirimde Panodan Gönder</string>
+    <string name="setting_notif_paste_desc">Aktif yayın bildiriminden kopyaladığınız yeni bağlantıyı mevcut uygulamanızdan çıkmadan başlatır.</string>
+    <string name="setting_battery_title">Arka Plan &amp; Pil</string>
+    <string name="setting_battery_desc">Telefon ekranı kapandığında kablosuz aktarımın kesilmemesi için pil kısıtlamasını kapatın.</string>
+    <string name="battery_status_unrestricted">Kısıtlamasız</string>
+    <string name="battery_status_optimized">Kısıtlı</string>
+    <string name="btn_open_battery_settings">Pil Ayarlarını Aç</string>
+    <string name="settings_tips_title">Hızlı Kullanım İpuçları</string>
+    <string name="settings_tips_body">• Paylaş menüsünde \"Daha fazla\" içinden ArcCast\'a uzun basıp Sabitle diyerek her zaman en üste alabilirsiniz.\n• Herhangi bir uygulamada bağlantıyı kopyalayıp üst paneldeki karodan veya bildirimdeki \"Panodan Gönder\" butonundan uygulamanızdan çıkmadan yeni video açabilirsiniz.</string>
+    <string name="setting_updates_title">Güncellemeler</string>
+    <string name="setting_auto_update_title">Otomatik Güncelleme Kontrolü</string>
+    <string name="setting_auto_update_desc">Uygulama açıldığında GitHub Releases üzerinden yeni sürüm olup olmadığını sessizce kontrol eder.</string>
+    <string name="btn_check_updates">Güncellemeleri Kontrol Et</string>
+    <string name="toast_checking_updates">Güncellemeler kontrol ediliyor…</string>
+    <string name="toast_up_to_date">En güncel sürümü kullanıyorsunuz (v%1$s)</string>
+    <string name="toast_no_release_yet">GitHub\'da henüz yayınlanmış sürüm yok</string>
+    <string name="toast_update_check_failed">Güncelleme kontrolü başarısız: %1$s</string>
+    <string name="dialog_update_title">Yeni Sürüm Mevcut: %1$s</string>
+    <string name="dialog_update_no_notes">GitHub\'da yeni bir ArcCast sürümü yayınlandı.</string>
+    <string name="btn_download_install">İndir ve Kur</string>
+    <string name="btn_open_release_page">GitHub\'ı Aç</string>
+    <string name="btn_later">Sonra</string>
+    <string name="dialog_downloading_update">Güncelleme İndiriliyor…</string>
+    <string name="dialog_downloading_progress">%%%1$d</string>
+    <string name="toast_download_failed">İndirme başarısız: %1$s</string>
+    <string name="toast_tile_added">Hızlı Ayarlar\'a eklendi</string>
+    <string name="toast_tile_already_added">Karo zaten Hızlı Ayarlar panelinde ekli</string>
+    <string name="toast_tile_not_added">Karo eklenemedi</string>
+    <string name="toast_enter_valid_url">Lütfen geçerli bir link girin</string>
+    <string name="toast_quality_selected">Kalite: %1$s</string>
+    <string name="toast_video_sent">Video araç ekranına gönderildi</string>
+    <string name="toast_sent_to_car">Araç ekranına gönderildi</string>
+    <string name="toast_no_valid_share_link">Paylaşılan içerikte geçerli link bulunamadı</string>
+    <string name="toast_shared_video_missing">Paylaşılan video bulunamadı</string>
+    <string name="toast_no_clipboard_link">Panoda geçerli bir bağlantı bulunamadı</string>
+    <string name="error_live_reconnecting">Yayın koptu, yeniden bağlanılıyor… (%1$d/%2$d)</string>
+    <string name="error_playback_failed">Yayın açılamadı (%1$s)</string>
+
+    <!-- Quick Settings Tile & Shortcuts -->
+    <string name="tile_clipboard_label">Panodan Yansıt</string>
+    <string name="tile_subtitle_disabled">Ayarlardan kapalı</string>
+    <string name="tile_subtitle_paste">Panodan gönder</string>
+    <string name="btn_notif_paste">Panodan Gönder</string>
+    <string name="shortcut_short_label">Araç Ekranına Gönder</string>
+    <string name="shortcut_long_label">ArcCast ile araç ekranına gönder</string>
+    <string name="shortcut_person_name">Araç Ekranı</string>
+
+    <!-- Notification -->
+    <string name="notif_channel_name">ArcCast Oynatma</string>
+    <string name="notif_channel_desc">Araç ekranına aktarım aktifken arka planda oynatmayı sürdürür.</string>
+    <string name="notif_title">ArcCast</string>
+    <string name="notif_subtitle_active">Araç ekranına aktarım aktif (%1$s)</string>
+    <string name="mode_video">Video</string>
+    <string name="mode_web">Web</string>
+    <string name="mode_ready">Hazır</string>
+</resources>

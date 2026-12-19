@@ -1,0 +1,20 @@
+<resources>
+    <!-- Dark Mode: Pure OLED Obsidian Cinema -->
+    <color name="bg_screen">#000000</color>
+    <color name="bg_surface">#121316</color>
+    <color name="bg_pill">#1D1F24</color>
+    <color name="bg_pill_active">#F4F4F5</color>
+    <color name="stroke_subtle">#17FFFFFF</color>
+    <color name="text_primary">#FAFAFA</color>
+    <color name="text_secondary">#A1A1AA</color>
+    <color name="text_muted">#71717A</color>
+    <color name="accent_bg">#F4F4F5</color>
+    <color name="accent_fg">#09090B</color>
+    <color name="status_connected">#10B981</color>
+    <color name="status_connected_bg">#2410B981</color>
+    <color name="status_idle">#71717A</color>
+    <color name="status_danger">#F87171</color>
+    <color name="status_ad_bg">#F4F4F5</color>
+    <color name="status_ad_fg">#09090B</color>
+    <color name="track_bg">#2E3036</color>
+</resources>

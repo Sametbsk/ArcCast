@@ -1,0 +1,20 @@
+<resources>
+    <!-- Light Mode: Alabaster / Porcelain Cinema -->
+    <color name="bg_screen">#F4F5F7</color>
+    <color name="bg_surface">#FFFFFF</color>
+    <color name="bg_pill">#ECEEF2</color>
+    <color name="bg_pill_active">#111216</color>
+    <color name="stroke_subtle">#1A09090B</color>
+    <color name="text_primary">#09090B</color>
+    <color name="text_secondary">#52525B</color>
+    <color name="text_muted">#71717A</color>
+    <color name="accent_bg">#111216</color>
+    <color name="accent_fg">#FAFAFA</color>
+    <color name="status_connected">#059669</color>
+    <color name="status_connected_bg">#1F059669</color>
+    <color name="status_idle">#71717A</color>
+    <color name="status_danger">#DC2626</color>
+    <color name="status_ad_bg">#111216</color>
+    <color name="status_ad_fg">#FAFAFA</color>
+    <color name="track_bg">#D4D4D8</color>
+</resources>

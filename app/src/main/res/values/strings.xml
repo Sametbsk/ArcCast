@@ -1,0 +1,171 @@
+<resources>
+    <string name="app_name">ArcCast</string>
+
+    <!-- Car Screen -->
+    <string name="car_standby_title">ArcCast Ready</string>
+    <string name="car_standby_subtitle">Share from any app → ArcCast</string>
+    <string name="car_waiting">Waiting for Car Connection</string>
+    <string name="car_connected_format">Car Connected · %1$d×%2$d</string>
+    <string name="car_loading_title">Loading Video</string>
+    <string name="car_loading_title_lower">Loading video…</string>
+    <string name="car_loading_subtitle">Preparing for car display…</string>
+    <string name="car_loading_live_tv">Live TV</string>
+    <string name="car_loading_live_subtitle">Connecting to live stream…</string>
+    <string name="car_loading_video_subtitle">Preparing video…</string>
+    <string name="car_loading_source_subtitle">Preparing %1$s…</string>
+    <string name="car_loading_reloading">Reloading…</string>
+    <string name="car_web_error_title">Could Not Load Page</string>
+    <string name="car_web_error_subtitle">Check your internet connection and tap Reload on your phone.</string>
+    <string name="car_web_error_network">Could not reach the server. Check your connection and tap Reload on your phone.</string>
+    <string name="car_web_error_timeout">Connection timed out. Tap Reload on your phone to try again.</string>
+    <string name="car_web_error_ssl">Secure connection failed. Try a different source.</string>
+    <string name="car_web_error_generic">Page failed to load (%1$d). Tap Reload on your phone.</string>
+
+    <!-- Main Controls -->
+    <string name="btn_pick_video_short">Pick Video</string>
+    <string name="btn_paste_cast">Paste &amp; Cast</string>
+    <string name="btn_play">Play</string>
+    <string name="btn_pause">Pause</string>
+    <string name="btn_stop">Stop</string>
+    <string name="btn_send">Send</string>
+    <string name="btn_cancel">Cancel</string>
+    <string name="btn_unmute">Unmute</string>
+    <string name="btn_mute">Mute</string>
+    <string name="btn_captions_on">Captions On</string>
+    <string name="btn_captions_off">Captions</string>
+    <string name="btn_quality_prefix">Quality</string>
+    <string name="btn_quality_default">Quality: Auto</string>
+    <string name="quality_auto">Auto</string>
+    <string name="dialog_quality_title">Select Video Quality</string>
+    <string name="btn_skip_ad">Skip Ad</string>
+    <string name="btn_reload">Reload</string>
+    <string name="hint_smart_url">Paste link…</string>
+    <string name="idle_ready">Ready</string>
+    <string name="share_guide">Share from video apps, your browser, or gallery → ArcCast.</string>
+    <string name="no_active_media">No media playing on car display</string>
+    <string name="cd_seek_back_10">Seek back 10 seconds</string>
+    <string name="cd_seek_fwd_10">Seek forward 10 seconds</string>
+    <string name="source_local_video">Local Video</string>
+    <string name="source_web">Web</string>
+    <string name="title_local_video">Local Video</string>
+    <string name="title_shared_video">Shared Video</string>
+    <string name="title_playing_on_car">Playing on car display</string>
+
+    <!-- Status Badges -->
+    <string name="badge_live">Live</string>
+    <string name="badge_paused">Paused</string>
+    <string name="badge_ready">Ready</string>
+    <string name="badge_ad">Ad</string>
+    <string name="badge_live_tv">LIVE</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_cast">Cast</string>
+    <string name="nav_live_tv">Live TV</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Live TV & M3U -->
+    <string name="btn_prev_channel">Previous</string>
+    <string name="btn_next_channel">Next</string>
+    <string name="btn_add_channel">Add</string>
+    <string name="hint_search_channel">Search channels…</string>
+    <string name="empty_channels">No matching channels found.</string>
+    <string name="empty_channels_title">No Channels Added Yet</string>
+    <string name="empty_channels_guide">Import your own M3U playlist link or file to watch live TV streams on your car display.</string>
+    <string name="btn_import_m3u_url">Import M3U Link</string>
+    <string name="btn_import_m3u_file">Choose M3U File</string>
+    <string name="category_all">All</string>
+    <string name="category_favorites">Favorites</string>
+    <string name="dialog_add_channel_title">Add Channel / Playlist</string>
+    <string name="option_import_m3u_url">Import M3U Link</string>
+    <string name="option_import_m3u_file">Choose M3U File</string>
+    <string name="option_add_single_channel">Add Single Channel</string>
+    <string name="option_clear_all_channels">Clear All Channels</string>
+    <string name="dialog_m3u_url_hint">https://example.com/playlist.m3u</string>
+    <string name="dialog_m3u_replace">Replace existing list (otherwise append)</string>
+    <string name="btn_import">Import</string>
+    <string name="toast_enter_m3u_url">Please enter an M3U link</string>
+    <string name="toast_downloading_list">Downloading playlist…</string>
+    <string name="toast_imported_count">%1$d channels imported</string>
+    <string name="toast_added_count">%1$d channels added</string>
+    <string name="toast_no_channels_in_list">No valid channels found in playlist</string>
+    <string name="toast_no_channels_in_file">No valid channels found in file</string>
+    <string name="toast_m3u_download_failed">Failed to download M3U: %1$s</string>
+    <string name="toast_m3u_read_failed">Failed to read M3U: %1$s</string>
+    <string name="toast_unknown_error">Unknown error</string>
+    <string name="dialog_single_name_hint">Channel name</string>
+    <string name="dialog_single_url_hint">Stream URL (.m3u8 / .mpd / .mp4)</string>
+    <string name="dialog_single_cat_hint">Category (e.g. News, Sports, Music)</string>
+    <string name="toast_enter_http_url">Enter a valid http/https stream URL</string>
+    <string name="toast_channel_added">%1$s added</string>
+    <string name="toast_channel_opening">Opening %1$s…</string>
+    <string name="dialog_remove_channel_message">Remove this channel from your list?</string>
+    <string name="btn_remove">Remove</string>
+    <string name="toast_channel_removed">Channel removed</string>
+    <string name="dialog_clear_all_title">Clear All Channels</string>
+    <string name="dialog_clear_all_message">Remove all saved channels and favorites?</string>
+    <string name="btn_clear_all">Clear All</string>
+    <string name="toast_all_channels_cleared">All channels cleared</string>
+
+    <!-- Settings -->
+    <string name="settings_section_quick_share">Quick Share &amp; Shortcuts</string>
+    <string name="setting_silent_share_title">Stay in Current App (Silent Share)</string>
+    <string name="setting_silent_share_desc">When you share a link or video from any app, ArcCast stays in the background and casts directly to the car display.</string>
+    <string name="setting_quick_tile_title">Quick Settings Tile</string>
+    <string name="setting_quick_tile_desc">Send a copied video or website link to the car display with one tap from the Quick Settings shade.</string>
+    <string name="btn_add_quick_tile">Add Tile to Quick Settings</string>
+    <string name="setting_notif_paste_title">Paste &amp; Cast in Notification</string>
+    <string name="setting_notif_paste_desc">Adds a button to the active playback notification to cast a newly copied link without leaving your app.</string>
+    <string name="setting_battery_title">Background &amp; Battery</string>
+    <string name="setting_battery_desc">Disable battery restrictions so wireless casting keeps playing smoothly when your phone screen turns off.</string>
+    <string name="battery_status_unrestricted">Unrestricted</string>
+    <string name="battery_status_optimized">Optimized</string>
+    <string name="btn_open_battery_settings">Open Battery Settings</string>
+    <string name="settings_tips_title">Quick Tips</string>
+    <string name="settings_tips_body">• Long-press ArcCast inside the system Share sheet and tap Pin to keep it at the top.\n• Copy a link in any app and tap the Quick Settings tile or the notification\'s \"Paste &amp; Cast\" button to switch videos without leaving your app.</string>
+    <string name="setting_updates_title">Updates</string>
+    <string name="setting_auto_update_title">Automatic Update Check</string>
+    <string name="setting_auto_update_desc">Checks GitHub Releases silently for newer versions when you open the app.</string>
+    <string name="btn_check_updates">Check for Updates</string>
+    <string name="toast_checking_updates">Checking for updates…</string>
+    <string name="toast_up_to_date">You\'re on the latest version (v%1$s)</string>
+    <string name="toast_no_release_yet">No GitHub release published yet</string>
+    <string name="toast_update_check_failed">Update check failed: %1$s</string>
+    <string name="dialog_update_title">Update Available: %1$s</string>
+    <string name="dialog_update_no_notes">A newer version of ArcCast is available on GitHub.</string>
+    <string name="btn_download_install">Download &amp; Install</string>
+    <string name="btn_open_release_page">Open GitHub</string>
+    <string name="btn_later">Later</string>
+    <string name="dialog_downloading_update">Downloading Update…</string>
+    <string name="dialog_downloading_progress">%1$d%%</string>
+    <string name="toast_download_failed">Download failed: %1$s</string>
+    <string name="toast_tile_added">Added to Quick Settings</string>
+    <string name="toast_tile_already_added">Tile is already in Quick Settings</string>
+    <string name="toast_tile_not_added">Could not add tile</string>
+    <string name="toast_enter_valid_url">Please enter a valid link</string>
+    <string name="toast_quality_selected">Quality: %1$s</string>
+    <string name="toast_video_sent">Video sent to car display</string>
+    <string name="toast_sent_to_car">Sent to car display</string>
+    <string name="toast_no_valid_share_link">No valid link found in shared content</string>
+    <string name="toast_shared_video_missing">Shared video could not be accessed</string>
+    <string name="toast_no_clipboard_link">No valid link found on clipboard</string>
+    <string name="error_live_reconnecting">Stream interrupted, reconnecting… (%1$d/%2$d)</string>
+    <string name="error_playback_failed">Playback failed (%1$s)</string>
+
+    <!-- Quick Settings Tile & Shortcuts -->
+    <string name="tile_clipboard_label">Cast from Clipboard</string>
+    <string name="tile_subtitle_disabled">Disabled in Settings</string>
+    <string name="tile_subtitle_paste">Send from clipboard</string>
+    <string name="btn_notif_paste">Paste &amp; Cast</string>
+    <string name="shortcut_short_label">Cast to Car</string>
+    <string name="shortcut_long_label">Cast to car with ArcCast</string>
+    <string name="shortcut_person_name">Car Display</string>
+
+    <!-- Notification -->
+    <string name="notif_channel_name">ArcCast Playback</string>
+    <string name="notif_channel_desc">Keeps casting active in the background while connected to Android Auto.</string>
+    <string name="notif_title">ArcCast</string>
+    <string name="notif_subtitle_active">Casting to car display (%1$s)</string>
+    <string name="mode_video">Video</string>
+    <string name="mode_web">Web</string>
+    <string name="mode_ready">Ready</string>
+</resources>
