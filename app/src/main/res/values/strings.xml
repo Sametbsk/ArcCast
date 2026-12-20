@@ -165,6 +165,8 @@
     <string name="setting_audio_delay_title">Audio Sync (Delay)</string>
     <string name="setting_audio_delay_desc">Adjust audio-video sync for wireless or Bluetooth speakers. Use negative values if audio lags behind video.</string>
     <string name="btn_reset_delay">Reset</string>
+    <string name="setting_audio_boost_title">Volume Boost</string>
+    <string name="setting_audio_boost_desc">Amplify quiet videos and live streams in real time with built-in distortion protection.</string>
     <string name="setting_web_sniffer_title">Auto-Extract Web Streams</string>
     <string name="setting_web_sniffer_desc">Automatically detects HLS, DASH, and MP4 video streams on web pages and plays them natively with ExoPlayer. Falls back to WebView if needed.</string>
     <string name="setting_auto_update_title">Automatic Update Check</string>

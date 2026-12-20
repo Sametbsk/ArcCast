@@ -307,6 +307,41 @@ class MainActivity : AppCompatActivity() {
             renderAudioDelay(0)
         }
 
+        fun renderAudioBoost(percent: Int) {
+            val step = ((percent - AppSettings.MIN_AUDIO_BOOST_PERCENT) / AppSettings.AUDIO_BOOST_STEP_PERCENT)
+                .coerceIn(0, binding.seekAudioBoost.max)
+            binding.seekAudioBoost.progress = step
+            binding.tvAudioBoostValue.text = "$percent%"
+            val boosted = percent > AppSettings.MIN_AUDIO_BOOST_PERCENT
+            val tintColor = ContextCompat.getColor(
+                this,
+                if (boosted) R.color.text_primary else R.color.text_secondary
+            )
+            binding.ivAudioBoostIcon.imageTintList = ColorStateList.valueOf(tintColor)
+        }
+        renderAudioBoost(current.audioBoostPercent)
+        binding.seekAudioBoost.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    val percent = AppSettings.MIN_AUDIO_BOOST_PERCENT + progress * AppSettings.AUDIO_BOOST_STEP_PERCENT
+                    AppSettings.setAudioBoostPercent(percent)
+                    binding.tvAudioBoostValue.text = "$percent%"
+                    val tintColor = ContextCompat.getColor(
+                        this@MainActivity,
+                        if (percent > AppSettings.MIN_AUDIO_BOOST_PERCENT) R.color.text_primary else R.color.text_secondary
+                    )
+                    binding.ivAudioBoostIcon.imageTintList = ColorStateList.valueOf(tintColor)
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+        binding.tvAudioBoostValue.setOnClickListener {
+            AppSettings.setAudioBoostPercent(AppSettings.DEFAULT_AUDIO_BOOST_PERCENT)
+            renderAudioBoost(AppSettings.DEFAULT_AUDIO_BOOST_PERCENT)
+        }
+
         binding.switchAutoUpdate.isChecked = current.autoUpdateCheckEnabled
         binding.switchAutoUpdate.setOnCheckedChangeListener { _, isChecked ->
             AppSettings.setAutoUpdateCheckEnabled(isChecked)
@@ -1575,6 +1610,7 @@ class MainActivity : AppCompatActivity() {
                 binding.activeMediaGroup.visibility = if (isIdle) View.GONE else View.VISIBLE
                 binding.idleStateGroup.visibility = if (isIdle) View.VISIBLE else View.GONE
                 binding.videoSeekContainer.visibility = if (!isIdle && !isLive) View.VISIBLE else View.GONE
+                binding.audioBoostContainer.visibility = if (isVideo) View.VISIBLE else View.GONE
                 binding.btnReloadWeb.visibility =
                     if (isWeb || (isVideo && state.webUrl.isNotBlank())) View.VISIBLE else View.GONE
                 binding.btnSkipAd.visibility = if (isWeb) View.VISIBLE else View.GONE

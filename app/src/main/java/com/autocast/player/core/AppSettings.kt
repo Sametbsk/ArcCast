@@ -18,6 +18,7 @@ object AppSettings {
     private const val KEY_NOTIF_PASTE = "notif_paste_enabled"
     private const val KEY_WEB_SNIFFER = "web_video_sniffer_enabled"
     private const val KEY_AUDIO_DELAY_MS = "audio_delay_ms"
+    private const val KEY_AUDIO_BOOST_PERCENT = "audio_boost_percent"
     private const val KEY_AUTO_UPDATE = "auto_update_check_enabled"
     private const val KEY_LAST_UPDATE_CHECK = "last_update_check_ms"
     private const val KEY_ONBOARDING_DONE = "onboarding_completed"
@@ -27,12 +28,18 @@ object AppSettings {
     const val MAX_AUDIO_DELAY_MS = 1000
     const val AUDIO_DELAY_STEP_MS = 50
 
+    const val MIN_AUDIO_BOOST_PERCENT = 100
+    const val MAX_AUDIO_BOOST_PERCENT = 200
+    const val AUDIO_BOOST_STEP_PERCENT = 5
+    const val DEFAULT_AUDIO_BOOST_PERCENT = 100
+
     data class Settings(
         val silentShareEnabled: Boolean = true,
         val quickTileEnabled: Boolean = true,
         val notificationPasteActionEnabled: Boolean = true,
         val webVideoSnifferEnabled: Boolean = true,
         val audioDelayMs: Int = 0,
+        val audioBoostPercent: Int = DEFAULT_AUDIO_BOOST_PERCENT,
         val autoUpdateCheckEnabled: Boolean = true
     )
 
@@ -54,10 +61,12 @@ object AppSettings {
             notificationPasteActionEnabled = sp.getBoolean(KEY_NOTIF_PASTE, true),
             webVideoSnifferEnabled = sp.getBoolean(KEY_WEB_SNIFFER, true),
             audioDelayMs = sp.getInt(KEY_AUDIO_DELAY_MS, 0).coerceIn(MIN_AUDIO_DELAY_MS, MAX_AUDIO_DELAY_MS),
+            audioBoostPercent = sanitizeAudioBoost(sp.getInt(KEY_AUDIO_BOOST_PERCENT, DEFAULT_AUDIO_BOOST_PERCENT)),
             autoUpdateCheckEnabled = sp.getBoolean(KEY_AUTO_UPDATE, true)
         )
         _settings.value = loaded
         CarCastController.setAudioDelayMs(loaded.audioDelayMs)
+        CarCastController.setAudioBoostPercent(loaded.audioBoostPercent)
         syncQuickTileComponent(ctx, loaded.quickTileEnabled)
     }
 
@@ -89,6 +98,16 @@ object AppSettings {
         _settings.value = _settings.value.copy(audioDelayMs = clamped)
         CarCastController.setAudioDelayMs(clamped)
     }
+
+    fun setAudioBoostPercent(percent: Int) {
+        val sanitized = sanitizeAudioBoost(percent)
+        prefs?.edit()?.putInt(KEY_AUDIO_BOOST_PERCENT, sanitized)?.apply()
+        _settings.value = _settings.value.copy(audioBoostPercent = sanitized)
+        CarCastController.setAudioBoostPercent(sanitized)
+    }
+
+    private fun sanitizeAudioBoost(percent: Int): Int =
+        percent.coerceIn(MIN_AUDIO_BOOST_PERCENT, MAX_AUDIO_BOOST_PERCENT)
 
     fun setAutoUpdateCheckEnabled(enabled: Boolean) {
         prefs?.edit()?.putBoolean(KEY_AUTO_UPDATE, enabled)?.apply()

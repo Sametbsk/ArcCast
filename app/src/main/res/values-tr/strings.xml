@@ -165,6 +165,8 @@
     <string name="setting_audio_delay_title">Ses Gecikmesi (Senkron)</string>
     <string name="setting_audio_delay_desc">Kablosuz veya Bluetooth ses gecikmesini dengeleyin. Ses görüntünün gerisinde kalıyorsa eksi değer kullanın.</string>
     <string name="btn_reset_delay">Sıfırla</string>
+    <string name="setting_audio_boost_title">Ses Yükseltme</string>
+    <string name="setting_audio_boost_desc">Kısık sesli video ve canlı yayınları cızırtı korumasıyla anlık olarak yükseltin.</string>
     <string name="setting_web_sniffer_title">Web Akışlarını Otomatik Yakala</string>
     <string name="setting_web_sniffer_desc">Web sayfalarındaki HLS, DASH ve MP4 video akışlarını otomatik yakalayıp ExoPlayer ile doğrudan oynatır. Hata olursa WebView\'a döner.</string>
     <string name="setting_auto_update_title">Otomatik Güncelleme Kontrolü</string>

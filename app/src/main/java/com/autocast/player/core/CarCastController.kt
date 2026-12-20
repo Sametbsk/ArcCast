@@ -22,6 +22,8 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
@@ -123,6 +125,7 @@ object CarCastController {
     private var activeSniffedStream: WebStreamSniffer.SniffedStream? = null
     @Volatile
     private var audioDelayMs: Int = 0
+    private val volumeBoostProcessor = VolumeBoostAudioProcessor()
     private val LIVE_RETRY_DELAYS_MS = longArrayOf(2_000L, 4_000L, 8_000L)
     private var liveRetryCount = 0
     private var liveRetryRunnable: Runnable? = null
@@ -151,6 +154,7 @@ object CarCastController {
         val ctx = context.applicationContext
         appContext = ctx
         audioDelayMs = AppSettings.settings.value.audioDelayMs
+        volumeBoostProcessor.boostPercent = AppSettings.settings.value.audioBoostPercent
         runOnMain {
             if (playerInstance == null) {
                 playerInstance = buildPlayer(ctx)
@@ -160,6 +164,10 @@ object CarCastController {
 
     fun setAudioDelayMs(delayMs: Int) {
         audioDelayMs = delayMs.coerceIn(AppSettings.MIN_AUDIO_DELAY_MS, AppSettings.MAX_AUDIO_DELAY_MS)
+    }
+
+    fun setAudioBoostPercent(percent: Int) {
+        volumeBoostProcessor.boostPercent = percent.coerceIn(100, 200)
     }
 
     @OptIn(UnstableApi::class)
@@ -174,6 +182,18 @@ object CarCastController {
         val dataSourceFactory = DefaultDataSource.Factory(context, httpFactory)
 
         val renderersFactory = object : DefaultRenderersFactory(context) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean
+            ): AudioSink {
+                return DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioProcessors(arrayOf(volumeBoostProcessor))
+                    .build()
+            }
+
             override fun buildVideoRenderers(
                 context: Context,
                 extensionRendererMode: Int,
