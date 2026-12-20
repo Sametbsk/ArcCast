@@ -305,26 +305,50 @@
                                 app:iconTint="@color/text_primary" />
                         </LinearLayout>
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnReloadWeb"
-                            style="@style/Widget.Material3.Button.UnelevatedButton"
+                        <LinearLayout
+                            android:id="@+id/secondaryUtilityRow"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
+                            android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:paddingHorizontal="10dp"
-                            android:text="@string/btn_reload"
-                            android:textColor="@color/text_primary"
-                            android:textSize="12sp"
-                            android:visibility="gone"
-                            app:backgroundTint="@color/bg_pill"
-                            app:cornerRadius="999dp"
-                            app:icon="@drawable/ic_refresh"
-                            app:iconGravity="textStart"
-                            app:iconPadding="6dp"
-                            app:iconSize="17dp"
-                            app:iconTint="@color/text_primary" />
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnZoomMode"
+                                style="@style/Widget.Material3.Button.UnelevatedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="10dp"
+                                android:text="@string/zoom_fit"
+                                android:textColor="@color/text_primary"
+                                android:textSize="12sp"
+                                app:backgroundTint="@color/bg_pill"
+                                app:cornerRadius="999dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnReloadWeb"
+                                style="@style/Widget.Material3.Button.UnelevatedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="10dp"
+                                android:text="@string/btn_reload"
+                                android:textColor="@color/text_primary"
+                                android:textSize="12sp"
+                                android:visibility="gone"
+                                app:backgroundTint="@color/bg_pill"
+                                app:cornerRadius="999dp"
+                                app:icon="@drawable/ic_refresh"
+                                app:iconGravity="textStart"
+                                app:iconPadding="6dp"
+                                app:iconSize="17dp"
+                                app:iconTint="@color/text_primary" />
+                        </LinearLayout>
 
                         <!-- Volume Boost Bar (ExoPlayer VIDEO/Live mode) -->
                         <LinearLayout

@@ -991,6 +991,9 @@ class MainActivity : AppCompatActivity() {
         binding.btnQuality.setOnClickListener {
             showQualityDialog()
         }
+        binding.btnZoomMode.setOnClickListener {
+            showZoomModeDialog()
+        }
 
         binding.btnSkipAd.setOnClickListener {
             CarCastController.skipAd()
@@ -1561,6 +1564,74 @@ class MainActivity : AppCompatActivity() {
         dialog.show()
     }
 
+    private fun showZoomModeDialog() {
+        val currentMode = AppSettings.settings.value.videoZoomMode
+        val dialogBinding = DialogQualityPickerBinding.inflate(layoutInflater)
+        dialogBinding.tvPickerTitle.setText(R.string.dialog_zoom_title)
+        dialogBinding.tvPickerSubtitle.setText(R.string.dialog_zoom_subtitle)
+
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        val checkColor = ContextCompat.getColor(this, R.color.status_connected)
+        val textPrimary = ContextCompat.getColor(this, R.color.text_primary)
+        val textSecondary = ContextCompat.getColor(this, R.color.text_secondary)
+
+        val modes = AppSettings.VideoZoomMode.entries
+        modes.forEachIndexed { idx, mode ->
+            val item = ItemQualityOptionBinding.inflate(
+                layoutInflater,
+                dialogBinding.qualityOptionsContainer,
+                false
+            )
+            val selected = mode == currentMode
+            item.tvQualityLabel.text = zoomModeLabel(mode)
+            item.tvQualityDesc.text = zoomModeDescription(mode)
+            item.tvQualityLabel.setTextColor(if (selected) checkColor else textPrimary)
+            item.tvQualityLabel.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+            item.tvQualityDesc.setTextColor(textSecondary)
+            item.ivQualityCheck.visibility = if (selected) View.VISIBLE else View.INVISIBLE
+            item.ivQualityCheck.imageTintList = ColorStateList.valueOf(checkColor)
+
+            item.qualityOptionRow.setOnClickListener {
+                AppSettings.setVideoZoomMode(mode)
+                Toast.makeText(
+                    this,
+                    getString(R.string.toast_zoom_selected, zoomModeLabel(mode)),
+                    Toast.LENGTH_SHORT
+                ).show()
+                dialog.dismiss()
+            }
+
+            dialogBinding.qualityOptionsContainer.addView(item.root)
+            if (idx < modes.lastIndex) {
+                addHairlineDivider(dialogBinding.qualityOptionsContainer)
+            }
+        }
+
+        dialogBinding.btnQualityCancel.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        dialog.show()
+    }
+
+    private fun zoomModeLabel(mode: AppSettings.VideoZoomMode): String = when (mode) {
+        AppSettings.VideoZoomMode.FIT -> getString(R.string.zoom_fit)
+        AppSettings.VideoZoomMode.BALANCED -> getString(R.string.zoom_balanced)
+        AppSettings.VideoZoomMode.ZOOM -> getString(R.string.zoom_fill)
+        AppSettings.VideoZoomMode.STRETCH -> getString(R.string.zoom_stretch)
+    }
+
+    private fun zoomModeDescription(mode: AppSettings.VideoZoomMode): String = when (mode) {
+        AppSettings.VideoZoomMode.FIT -> getString(R.string.zoom_fit_desc)
+        AppSettings.VideoZoomMode.BALANCED -> getString(R.string.zoom_balanced_desc)
+        AppSettings.VideoZoomMode.ZOOM -> getString(R.string.zoom_fill_desc)
+        AppSettings.VideoZoomMode.STRETCH -> getString(R.string.zoom_stretch_desc)
+    }
+
     private fun castFromUrl(rawUrl: String, initialTitle: String? = null) {
         val result = CastIntentHelper.dispatchUrl(this, rawUrl, initialTitle)
         if (result.success) {
@@ -1611,8 +1682,18 @@ class MainActivity : AppCompatActivity() {
                 binding.idleStateGroup.visibility = if (isIdle) View.VISIBLE else View.GONE
                 binding.videoSeekContainer.visibility = if (!isIdle && !isLive) View.VISIBLE else View.GONE
                 binding.audioBoostContainer.visibility = if (isVideo) View.VISIBLE else View.GONE
-                binding.btnReloadWeb.visibility =
-                    if (isWeb || (isVideo && state.webUrl.isNotBlank())) View.VISIBLE else View.GONE
+                val showReload = isWeb || (isVideo && state.webUrl.isNotBlank())
+                binding.btnZoomMode.visibility = if (isVideo) View.VISIBLE else View.GONE
+                binding.btnZoomMode.text = getString(R.string.btn_zoom_prefix, zoomModeLabel(state.videoZoomMode))
+                binding.btnReloadWeb.visibility = if (showReload) View.VISIBLE else View.GONE
+                (binding.btnReloadWeb.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+                    val marginStart = if (isVideo && showReload) (8 * resources.displayMetrics.density).toInt() else 0
+                    if (lp.marginStart != marginStart) {
+                        lp.marginStart = marginStart
+                        binding.btnReloadWeb.layoutParams = lp
+                    }
+                }
+                binding.secondaryUtilityRow.visibility = if (isVideo || showReload) View.VISIBLE else View.GONE
                 binding.btnSkipAd.visibility = if (isWeb) View.VISIBLE else View.GONE
 
                 if (isLiveTvChannel) {

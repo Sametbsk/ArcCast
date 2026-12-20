@@ -16,6 +16,7 @@
         android:paddingBottom="12dp">
 
         <TextView
+            android:id="@+id/tvPickerTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/dialog_quality_title"
@@ -24,6 +25,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/tvPickerSubtitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"

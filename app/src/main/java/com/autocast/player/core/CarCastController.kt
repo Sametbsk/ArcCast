@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.service.quicksettings.TileService
 import android.util.Log
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -103,6 +104,7 @@ object CarCastController {
         val snifferDisabled: Boolean = false,
         val activeChannelId: String? = null,
         val preferredQuality: VideoQuality = VideoQuality.AUTO,
+        val videoZoomMode: AppSettings.VideoZoomMode = AppSettings.VideoZoomMode.FIT,
         val activeVideoHeight: Int = 0,
         val mediaTitle: String = "",
         val webUrl: String = "",
@@ -126,6 +128,8 @@ object CarCastController {
     @Volatile
     private var audioDelayMs: Int = 0
     private val volumeBoostProcessor = VolumeBoostAudioProcessor()
+    private var activeResumeKey: String? = null
+    private var lastPositionSavedAtMs: Long = 0L
     private val LIVE_RETRY_DELAYS_MS = longArrayOf(2_000L, 4_000L, 8_000L)
     private var liveRetryCount = 0
     private var liveRetryRunnable: Runnable? = null
@@ -153,8 +157,10 @@ object CarCastController {
         if (appContext != null) return
         val ctx = context.applicationContext
         appContext = ctx
+        PlaybackPositionStore.init(ctx)
         audioDelayMs = AppSettings.settings.value.audioDelayMs
         volumeBoostProcessor.boostPercent = AppSettings.settings.value.audioBoostPercent
+        _state.update { it.copy(videoZoomMode = AppSettings.settings.value.videoZoomMode) }
         runOnMain {
             if (playerInstance == null) {
                 playerInstance = buildPlayer(ctx)
@@ -168,6 +174,10 @@ object CarCastController {
 
     fun setAudioBoostPercent(percent: Int) {
         volumeBoostProcessor.boostPercent = percent.coerceIn(100, 200)
+    }
+
+    fun setVideoZoomMode(mode: AppSettings.VideoZoomMode) {
+        _state.update { it.copy(videoZoomMode = mode) }
     }
 
     @OptIn(UnstableApi::class)
@@ -449,6 +459,7 @@ object CarCastController {
     fun playVideo(uri: Uri, title: String) {
         val ctx = appContext ?: return
         runOnMain {
+            saveCurrentPositionIfEligible(force = true)
             cancelLiveRetry()
             activeExtractionJob?.cancel()
             activeExtractionJob = null
@@ -456,6 +467,9 @@ object CarCastController {
             activeYouTubeTier = 0
             activeLivePlatformStream = null
             activeSniffedStream = null
+            val resumeKey = buildLocalResumeKey(uri, title)
+            activeResumeKey = resumeKey
+            val savedMs = PlaybackPositionStore.getSavedPositionMs(resumeKey)
             _state.update {
                 it.copy(
                     mode = CastMode.VIDEO,
@@ -467,7 +481,7 @@ object CarCastController {
                     snifferDisabled = false,
                     activeChannelId = null,
                     activeVideoHeight = 0,
-                    positionMs = 0L,
+                    positionMs = savedMs,
                     durationMs = 0L
                 )
             }
@@ -477,8 +491,18 @@ object CarCastController {
                 applyExoQualityConstraints(this, _state.value.preferredQuality)
                 stop()
                 setMediaItem(MediaItem.fromUri(uri))
+                if (savedMs > 0L) {
+                    seekTo(savedMs)
+                }
                 prepare()
                 play()
+            }
+            if (savedMs > 0L) {
+                Toast.makeText(
+                    ctx,
+                    ctx.getString(R.string.toast_resumed_from, PlaybackPositionStore.formatResumeTime(savedMs)),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
             notifyStatusChanged()
         }
@@ -539,13 +563,31 @@ object CarCastController {
     fun castWeb(url: String, startSec: Double, initialTitle: String? = null) {
         val ctx = appContext ?: return
         runOnMain {
+            saveCurrentPositionIfEligible(force = true)
             val isYouTube = CastIntentHelper.isYouTubeUrl(url)
             val isLivePlatform = !isYouTube && LivePlatformExtractor.isSupportedUrl(url)
+            val webKey = buildWebResumeKey(url)
+            val savedMs = if (startSec <= 0.0 && !isLivePlatform) {
+                PlaybackPositionStore.getSavedPositionMs(webKey)
+            } else {
+                0L
+            }
+            val effectiveStartSec = if (startSec > 0.0) startSec else savedMs / 1000.0
+            if (savedMs > 0L) {
+                Toast.makeText(
+                    ctx,
+                    ctx.getString(R.string.toast_resumed_from, PlaybackPositionStore.formatResumeTime(savedMs)),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+
             if (!isYouTube && !isLivePlatform) {
-                castWebDirect(url, startSec, initialTitle)
+                activeResumeKey = webKey
+                castWebDirect(url, effectiveStartSec, initialTitle)
                 return@runOnMain
             }
 
+            activeResumeKey = if (!isLivePlatform) webKey else null
             cancelLiveRetry()
             activeExtractionJob?.cancel()
             activeYouTubeMedia = null
@@ -562,14 +604,14 @@ object CarCastController {
                     mode = CastMode.VIDEO,
                     mediaTitle = cleanWebTitle(initialTitle) ?: ctx.getString(R.string.car_loading_title_lower),
                     webUrl = url,
-                    webStartSec = startSec.coerceAtLeast(0.0),
+                    webStartSec = effectiveStartSec.coerceAtLeast(0.0),
                     isPlaying = true,
                     isMuted = false,
                     canSkipAd = false,
                     isLiveStream = isLivePlatform,
                     activeChannelId = null,
                     activeVideoHeight = 0,
-                    positionMs = (startSec * 1000.0).toLong().coerceAtLeast(0L),
+                    positionMs = (effectiveStartSec * 1000.0).toLong().coerceAtLeast(0L),
                     durationMs = 0L
                 )
             }
@@ -583,10 +625,10 @@ object CarCastController {
                         return@launch
                     }
                     if (extracted != null) {
-                        playExtractedLivePlatform(extracted, startSec)
+                        playExtractedLivePlatform(extracted, effectiveStartSec)
                     } else {
                         Log.w(TAG, "Falling back to WebView + Sniffer for $url")
-                        castWebDirect(url, startSec, initialTitle, disableSniffer = false)
+                        castWebDirect(url, effectiveStartSec, initialTitle, disableSniffer = false)
                     }
                 }
                 return@runOnMain
@@ -612,14 +654,14 @@ object CarCastController {
                     }
                     playExtractedYouTube(
                         media = extracted,
-                        startSec = startSec,
+                        startSec = effectiveStartSec,
                         quality = _state.value.preferredQuality,
                         tier = initialTier,
                         playWhenReady = true
                     )
                 } else {
                     Log.w(TAG, "Falling back to WebView for $url")
-                    castWebDirect(url, startSec, initialTitle, disableSniffer = true)
+                    castWebDirect(url, effectiveStartSec, initialTitle, disableSniffer = true)
                 }
             }
         }
@@ -1094,6 +1136,7 @@ object CarCastController {
                 CastMode.VIDEO -> {
                     val p = exoPlayer
                     if (p.isPlaying) {
+                        saveCurrentPositionIfEligible(force = true)
                         p.pause()
                     } else {
                         if (p.playbackState == Player.STATE_ENDED) {
@@ -1240,6 +1283,8 @@ object CarCastController {
     fun stopCasting() {
         val ctx = appContext
         runOnMain {
+            saveCurrentPositionIfEligible(force = true)
+            activeResumeKey = null
             cancelLiveRetry()
             activeExtractionJob?.cancel()
             activeExtractionJob = null
@@ -1283,7 +1328,59 @@ object CarCastController {
                     durationMs = p.duration.coerceAtLeast(0L)
                 )
             }
+            saveCurrentPositionIfEligible(force = false)
         }
+    }
+
+    private fun saveCurrentPositionIfEligible(force: Boolean) {
+        val state = _state.value
+        val key = activeResumeKey ?: return
+        if (state.isLiveStream) return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastPositionSavedAtMs < 5_000L) return
+
+        val posMs: Long
+        val durMs: Long
+        if (state.mode == CastMode.VIDEO) {
+            val p = playerInstance ?: return
+            posMs = p.currentPosition.coerceAtLeast(0L)
+            durMs = p.duration.coerceAtLeast(0L)
+        } else if (state.mode == CastMode.WEB) {
+            posMs = state.positionMs
+            durMs = state.durationMs
+        } else {
+            return
+        }
+        if (durMs <= 0L) return
+        lastPositionSavedAtMs = now
+        PlaybackPositionStore.updatePosition(key, posMs, durMs)
+    }
+
+    private fun buildLocalResumeKey(uri: Uri, title: String): String {
+        val cleaned = title.trim()
+        return if (cleaned.isNotBlank()) "local:$cleaned" else "local_uri:$uri"
+    }
+
+    private fun buildWebResumeKey(url: String): String {
+        val ytId = extractYouTubeIdForKey(url)
+        if (!ytId.isNullOrBlank()) return "yt:$ytId"
+        return "web:${url.substringBefore('#').trim()}"
+    }
+
+    private fun extractYouTubeIdForKey(url: String): String? {
+        val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return null
+        val host = uri.host?.lowercase() ?: return null
+        if (host.endsWith("youtu.be")) {
+            return uri.pathSegments.firstOrNull()?.takeIf { it.length == 11 }
+        }
+        if (host.contains("youtube.com")) {
+            uri.getQueryParameter("v")?.takeIf { it.length == 11 }?.let { return it }
+            val segments = uri.pathSegments
+            if (segments.size >= 2 && (segments[0] == "shorts" || segments[0] == "live" || segments[0] == "embed")) {
+                return segments[1].takeIf { it.length == 11 }
+            }
+        }
+        return null
     }
 
     private fun cancelLiveRetry() {

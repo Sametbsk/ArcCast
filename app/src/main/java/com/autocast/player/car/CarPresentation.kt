@@ -21,6 +21,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
 import com.autocast.player.BuildConfig
 import com.autocast.player.R
 import com.autocast.player.core.AppSettings
@@ -196,6 +198,7 @@ class CarPresentation(
         binding.fullscreenContainer.visibility = View.GONE
         binding.standbyContainer.visibility = View.GONE
         binding.carPlayerView.visibility = View.VISIBLE
+        applyVideoZoomMode(state.videoZoomMode)
         val player = CarCastController.exoPlayer
         if (binding.carPlayerView.player !== player) {
             binding.carPlayerView.player = player
@@ -228,6 +231,33 @@ class CarPresentation(
             Player.STATE_ENDED -> hideLoadingOverlay(animate = false)
         }
         lastLoadedRequestId = -1L
+    }
+
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private fun applyVideoZoomMode(mode: AppSettings.VideoZoomMode) {
+        val playerView = binding.carPlayerView
+        when (mode) {
+            AppSettings.VideoZoomMode.FIT -> {
+                playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                playerView.scaleX = 1f
+                playerView.scaleY = 1f
+            }
+            AppSettings.VideoZoomMode.BALANCED -> {
+                playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                playerView.scaleX = 1.18f
+                playerView.scaleY = 1.18f
+            }
+            AppSettings.VideoZoomMode.ZOOM -> {
+                playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                playerView.scaleX = 1f
+                playerView.scaleY = 1f
+            }
+            AppSettings.VideoZoomMode.STRETCH -> {
+                playerView.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
+                playerView.scaleX = 1f
+                playerView.scaleY = 1f
+            }
+        }
     }
 
     private fun showWeb(state: CarCastController.CastState) {
