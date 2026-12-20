@@ -32,14 +32,27 @@ ArcCast renders directly onto Android Auto's car display using a private `Virtua
 1. Download the latest APK from [GitHub Releases](https://github.com/Sametbsk/ArcCast/releases/latest) (Android 10+).
 2. Install the APK on your phone and connect to Android Auto.
 
-### If ArcCast does not appear in Android Auto
+### Recommended: Install via UnknownAuto (No Root / No PC)
 
-Android Auto hides sideloaded apps by default until **Unknown sources** is enabled:
+[UnknownAuto](https://github.com/GitMag/UnknownAuto) is a free, open-source tool that installs APKs with Google Play attribution directly on your phone (Android 11+):
+
+1. Download the latest ArcCast APK from [GitHub Releases](https://github.com/Sametbsk/ArcCast/releases/latest) (Android 10+).
+2. Download and install [UnknownAuto](https://github.com/GitMag/UnknownAuto/releases/latest).
+3. Set up and start [Shizuku](https://shizuku.rikka.app/) via **Wireless debugging** (or use root if your device is rooted). See [UnknownAuto's Shizuku setup guide](https://github.com/GitMag/UnknownAuto#set-up-shizuku-once) for step-by-step instructions.
+4. Open **UnknownAuto**, tap **Load APK or XAPK…**, select the ArcCast APK, and tap **Install**.
+5. Confirm the system install prompt and verify that UnknownAuto shows **✔ Android Auto will accept it**.
+
+> **Note on Updating:** If you installed ArcCast with UnknownAuto, installing updates through the standard Android package installer (including the in-app updater) resets the Google Play attribution and may hide ArcCast from Android Auto. To update safely, download the new APK from [GitHub Releases](https://github.com/Sametbsk/ArcCast/releases/latest) and install it over the existing app using **UnknownAuto** (your settings and data are preserved).
+
+<details>
+<summary><strong>If ArcCast still does not appear in Android Auto (Enable Unknown sources)</strong></summary>
 
 1. Open **Settings** on your phone and search for **Android Auto** (or go to *Connected devices → Connection preferences → Android Auto*).
 2. Scroll to the bottom and tap **Version** **10 times** until a dialog asks to enable developer settings, then tap **OK**.
 3. Tap the **⋮** menu in the top-right corner and open **Developer settings**.
 4. Turn on **Unknown sources**, then reconnect Android Auto.
+
+</details>
 
 ## Features
 
