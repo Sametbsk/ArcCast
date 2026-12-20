@@ -57,6 +57,7 @@ import com.autocast.player.databinding.DialogUpdateAvailableBinding
 import com.autocast.player.databinding.DialogUpdateDownloadBinding
 import com.autocast.player.databinding.ItemActionOptionBinding
 import com.autocast.player.databinding.ItemQualityOptionBinding
+import com.autocast.player.databinding.ItemQueueEntryBinding
 import com.autocast.player.service.ClipboardCastTileService
 import com.autocast.player.tv.TvChannel
 import com.autocast.player.tv.TvChannelRepository
@@ -77,6 +78,7 @@ class MainActivity : AppCompatActivity() {
     private var selectedCategory: String = CATEGORY_ALL
     private var searchQuery: String = ""
     private var lastCategoryKeys: List<String> = emptyList()
+    private var lastRenderedQueue: List<CarCastController.QueueItem>? = null
 
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* Optional */ }
@@ -748,6 +750,28 @@ class MainActivity : AppCompatActivity() {
             } else {
                 false
             }
+        }
+
+        binding.btnQueueUrl.setOnClickListener {
+            val raw = binding.etSmartUrl.text?.toString()?.trim().orEmpty()
+            val result = if (raw.isNotEmpty()) {
+                CastIntentHelper.dispatchUrl(this, raw, enqueue = true)
+            } else {
+                CastIntentHelper.dispatchFromClipboard(this, enqueue = true)
+            }
+            if (result.success && raw.isNotEmpty()) {
+                binding.etSmartUrl.setText("")
+            }
+            Toast.makeText(this, result.message, Toast.LENGTH_SHORT).show()
+        }
+
+        binding.btnQueueNext.setOnClickListener {
+            CarCastController.playNextInQueue()
+        }
+
+        binding.btnQueueClear.setOnClickListener {
+            CarCastController.clearQueue()
+            Toast.makeText(this, R.string.toast_queue_cleared, Toast.LENGTH_SHORT).show()
         }
 
         // Unified transport controls (adapts to channel zapping when isLiveStream == true)
@@ -1490,6 +1514,36 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 channelAdapter.updateMeta(TvChannelRepository.favoriteIds.value, state.activeChannelId)
+                renderQueueIfChanged(state.queue)
+            }
+        }
+    }
+
+    private fun renderQueueIfChanged(queue: List<CarCastController.QueueItem>) {
+        if (queue == lastRenderedQueue) return
+        lastRenderedQueue = queue
+        if (queue.isEmpty()) {
+            binding.queueCard.visibility = View.GONE
+            binding.queueItemsContainer.removeAllViews()
+            return
+        }
+        binding.queueCard.visibility = View.VISIBLE
+        binding.tvQueueHeader.text = getString(R.string.queue_header_format, queue.size)
+        binding.queueItemsContainer.removeAllViews()
+        queue.forEachIndexed { idx, item ->
+            val row = ItemQueueEntryBinding.inflate(layoutInflater, binding.queueItemsContainer, false)
+            row.tvQueueIndex.text = "${idx + 1}"
+            row.tvQueueItemTitle.text = item.title
+            row.tvQueueItemSource.text = item.sourceLabel
+            row.queueItemRow.setOnClickListener {
+                CarCastController.playQueueItem(item.id)
+            }
+            row.btnQueueItemRemove.setOnClickListener {
+                CarCastController.removeQueueItem(item.id)
+            }
+            binding.queueItemsContainer.addView(row.root)
+            if (idx < queue.lastIndex) {
+                addHairlineDivider(binding.queueItemsContainer)
             }
         }
     }

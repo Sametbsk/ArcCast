@@ -63,6 +63,26 @@
         </activity>
 
         <activity
+            android:name=".ui.QueueShareReceiverActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/share_queue_label"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.AutoCastPlayer.Translucent">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".ui.ClipboardCastActivity"
             android:excludeFromRecents="true"
             android:exported="false"

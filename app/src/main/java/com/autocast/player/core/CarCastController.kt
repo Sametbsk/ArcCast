@@ -17,6 +17,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.Renderer
@@ -45,6 +46,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 object CarCastController {
 
@@ -76,6 +78,15 @@ object CarCastController {
         data object Reload : WebCommand
     }
 
+    data class QueueItem(
+        val id: String = UUID.randomUUID().toString(),
+        val title: String,
+        val sourceLabel: String,
+        val webUrl: String? = null,
+        val startSec: Double = 0.0,
+        val mediaUri: Uri? = null
+    )
+
     data class CastState(
         val mode: CastMode = CastMode.IDLE,
         val isCarConnected: Boolean = false,
@@ -95,7 +106,8 @@ object CarCastController {
         val webStartSec: Double = 0.0,
         val webRequestId: Long = 0L,
         val durationMs: Long = 0L,
-        val positionMs: Long = 0L
+        val positionMs: Long = 0L,
+        val queue: List<QueueItem> = emptyList()
     )
 
     private const val TAG = "CarCastController"
@@ -194,7 +206,17 @@ object CarCastController {
             }
         }
 
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                15_000, // minBufferMs
+                50_000, // maxBufferMs
+                1_500,  // bufferForPlaybackMs
+                2_500   // bufferForPlaybackAfterRebufferMs
+            )
+            .build()
+
         return ExoPlayer.Builder(context, renderersFactory)
+            .setLoadControl(loadControl)
             .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
             .build()
             .apply {
@@ -240,6 +262,12 @@ object CarCastController {
                             if (playbackState == Player.STATE_READY && activeSniffedStream != null) {
                                 notifyStatusChanged()
                             }
+                            if (playbackState == Player.STATE_ENDED &&
+                                !_state.value.isLiveStream &&
+                                _state.value.queue.isNotEmpty()
+                            ) {
+                                playNextInQueue()
+                            }
                         }
                     }
 
@@ -270,7 +298,7 @@ object CarCastController {
                                 "Native YouTube tier $activeYouTubeTier failed (${error.errorCodeName}: " +
                                     "${error.cause?.javaClass?.simpleName} - ${error.cause?.message})"
                             )
-                            if (!ytMedia.isLive && activeYouTubeTier < 1 && !ytMedia.hlsUrl.isNullOrBlank()) {
+                            if (!ytMedia.isLive && activeYouTubeTier == 0 && !ytMedia.hlsUrl.isNullOrBlank()) {
                                 playExtractedYouTube(
                                     media = ytMedia,
                                     startSec = resumeSec,
@@ -348,6 +376,17 @@ object CarCastController {
                 carHeight = height,
                 carDpi = dpi
             )
+        }
+        if (_state.value.preferredQuality == VideoQuality.AUTO && _state.value.mode == CastMode.VIDEO) {
+            runOnMain {
+                playerInstance?.let { p ->
+                    applyExoQualityConstraints(
+                        p,
+                        VideoQuality.AUTO,
+                        preferredAudioLanguage = activeYouTubeMedia?.originalAudioLanguage
+                    )
+                }
+            }
         }
         requestQuickTileRefresh()
     }
@@ -642,13 +681,17 @@ object CarCastController {
         p.volume = if (_state.value.isMuted) 0f else 1f
         val httpFactory = DefaultHttpDataSource.Factory()
             .setAllowCrossProtocolRedirects(true)
+        val chunkedFactory = ChunkedHttpDataSource.Factory(httpFactory)
 
         p.stop()
         when (tier) {
             1 -> {
                 val hls = media.hlsUrl ?: return
-                Log.i(TAG, "Playing YouTube native tier=1 (HLS, live=${media.isLive}, startSec=$startSec)")
-                applyExoQualityConstraints(p, quality)
+                Log.i(
+                    TAG,
+                    "Playing YouTube native tier=1 (HLS, live=${media.isLive}, origLang=${media.originalAudioLanguage}, startSec=$startSec)"
+                )
+                applyExoQualityConstraints(p, quality, preferredAudioLanguage = media.originalAudioLanguage)
                 val hlsItem = MediaItem.Builder()
                     .setUri(Uri.parse(hls))
                     .setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -667,7 +710,7 @@ object CarCastController {
                     .clearVideoSizeConstraints()
                     .setMaxVideoBitrate(Int.MAX_VALUE)
                     .build()
-                val muxedSource = ProgressiveMediaSource.Factory(httpFactory)
+                val muxedSource = ProgressiveMediaSource.Factory(chunkedFactory)
                     .createMediaSource(MediaItem.fromUri(Uri.parse(muxed.url)))
                 p.setMediaSource(muxedSource)
                 if (startSec > 0.0) {
@@ -678,7 +721,7 @@ object CarCastController {
                 val chosenVideo = pickVideoOption(media.videoOptions, quality) ?: return
                 Log.i(
                     TAG,
-                    "Playing YouTube native tier=0 (adaptive, height=${chosenVideo.height}, " +
+                    "Playing YouTube native tier=0 (chunked adaptive, height=${chosenVideo.height}, " +
                         "videoOnly=${chosenVideo.isVideoOnly}, codecScore=${chosenVideo.codecScore}, startSec=$startSec)"
                 )
                 p.trackSelectionParameters = p.trackSelectionParameters
@@ -687,10 +730,10 @@ object CarCastController {
                     .clearVideoSizeConstraints()
                     .setMaxVideoBitrate(Int.MAX_VALUE)
                     .build()
-                val videoSource: MediaSource = ProgressiveMediaSource.Factory(httpFactory)
+                val videoSource: MediaSource = ProgressiveMediaSource.Factory(chunkedFactory)
                     .createMediaSource(MediaItem.fromUri(Uri.parse(chosenVideo.url)))
                 val finalSource: MediaSource = if (chosenVideo.isVideoOnly && !media.audioUrl.isNullOrBlank()) {
-                    val audioSource: MediaSource = ProgressiveMediaSource.Factory(httpFactory)
+                    val audioSource: MediaSource = ProgressiveMediaSource.Factory(chunkedFactory)
                         .createMediaSource(MediaItem.fromUri(Uri.parse(media.audioUrl)))
                     MergingMediaSource(videoSource, audioSource)
                 } else {
@@ -719,12 +762,26 @@ object CarCastController {
         notifyStatusChanged()
     }
 
+    private fun smartAutoCap(): Triple<Int, Int, Int> {
+        val h = _state.value.carHeight
+        return when {
+            h <= 0 -> Triple(1280, 720, 5_000_000)
+            h <= 480 -> Triple(854, 480, 2_500_000)
+            h <= 768 -> Triple(1280, 720, 5_000_000)
+            else -> Triple(1920, 1080, 10_000_000)
+        }
+    }
+
     private fun pickVideoOption(
         options: List<YouTubeStreamExtractor.VideoOption>,
         quality: VideoQuality
     ): YouTubeStreamExtractor.VideoOption? {
         if (options.isEmpty()) return null
-        val targetMax = if (quality == VideoQuality.AUTO) 1080 else quality.maxHeight
+        val targetMax = if (quality == VideoQuality.AUTO) {
+            smartAutoCap().second
+        } else {
+            quality.maxHeight
+        }
         return options.filter { it.height <= targetMax }.maxByOrNull { it.height }
             ?: options.minByOrNull { it.height }
     }
@@ -762,7 +819,7 @@ object CarCastController {
             val ytMedia = activeYouTubeMedia
             if (current.mode == CastMode.VIDEO && ytMedia != null && !ytMedia.isLive) {
                 if (activeYouTubeTier == 1) {
-                    applyExoQualityConstraints(exoPlayer, quality)
+                    applyExoQualityConstraints(exoPlayer, quality, preferredAudioLanguage = ytMedia.originalAudioLanguage)
                 } else {
                     val currentSec = (exoPlayer.currentPosition.coerceAtLeast(0L)) / 1000.0
                     val wasPlaying = exoPlayer.isPlaying
@@ -787,16 +844,23 @@ object CarCastController {
 
     private fun applyExoQualityConstraints(
         player: ExoPlayer,
-        quality: VideoQuality
+        quality: VideoQuality,
+        preferredAudioLanguage: String? = null
     ) {
         val paramBuilder = player.trackSelectionParameters
             .buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             .setForceHighestSupportedBitrate(false)
+        if (!preferredAudioLanguage.isNullOrBlank()) {
+            paramBuilder.setPreferredAudioLanguage(preferredAudioLanguage)
+        } else {
+            paramBuilder.setPreferredAudioLanguage(null)
+        }
         if (quality == VideoQuality.AUTO) {
+            val (maxW, maxH, maxBr) = smartAutoCap()
             paramBuilder
-                .clearVideoSizeConstraints()
-                .setMaxVideoBitrate(Int.MAX_VALUE)
+                .setMaxVideoSize(maxW, maxH)
+                .setMaxVideoBitrate(maxBr)
         } else {
             paramBuilder
                 .setMaxVideoSize(quality.maxWidth, quality.maxHeight)
@@ -923,6 +987,95 @@ object CarCastController {
                 _webCommands.tryEmit(WebCommand.SeekTo(clamped))
             }
             CastMode.IDLE -> Unit
+        }
+    }
+
+    fun seekBy(deltaMs: Long) {
+        when (_state.value.mode) {
+            CastMode.VIDEO -> seekVideoBy(deltaMs)
+            CastMode.WEB -> {
+                val cmd = if (deltaMs >= 0L) WebCommand.SeekForward else WebCommand.SeekBack
+                _webCommands.tryEmit(cmd)
+            }
+            CastMode.IDLE -> Unit
+        }
+    }
+
+    fun enqueueUrl(url: String, startSec: Double = 0.0, initialTitle: String? = null): Boolean {
+        if (_state.value.mode == CastMode.IDLE) {
+            castWeb(url, startSec, initialTitle)
+            return false
+        }
+        val source = CastIntentHelper.detectSourceLabel(url)
+        val displayTitle = cleanWebTitle(initialTitle) ?: url.removePrefix("https://").removePrefix("http://").take(64)
+        val item = QueueItem(
+            title = displayTitle,
+            sourceLabel = source,
+            webUrl = url,
+            startSec = startSec.coerceAtLeast(0.0)
+        )
+        _state.update { it.copy(queue = it.queue + item) }
+        notifyStatusChanged()
+        return true
+    }
+
+    fun enqueueVideo(uri: Uri, title: String): Boolean {
+        if (_state.value.mode == CastMode.IDLE) {
+            playVideo(uri, title)
+            return false
+        }
+        val ctx = appContext
+        val source = ctx?.getString(R.string.source_local_video) ?: "Video"
+        val item = QueueItem(
+            title = title.ifBlank { source },
+            sourceLabel = source,
+            mediaUri = uri
+        )
+        _state.update { it.copy(queue = it.queue + item) }
+        notifyStatusChanged()
+        return true
+    }
+
+    fun playNextInQueue(): Boolean {
+        val currentQueue = _state.value.queue
+        if (currentQueue.isEmpty()) return false
+        val next = currentQueue.first()
+        _state.update { it.copy(queue = it.queue.drop(1)) }
+        playQueueEntry(next)
+        return true
+    }
+
+    fun playQueueItem(id: String) {
+        val target = _state.value.queue.firstOrNull { it.id == id } ?: return
+        _state.update { it.copy(queue = it.queue.filterNot { item -> item.id == id }) }
+        playQueueEntry(target)
+    }
+
+    fun removeQueueItem(id: String) {
+        _state.update { it.copy(queue = it.queue.filterNot { item -> item.id == id }) }
+        notifyStatusChanged()
+    }
+
+    fun clearQueue() {
+        if (_state.value.queue.isEmpty()) return
+        _state.update { it.copy(queue = emptyList()) }
+        notifyStatusChanged()
+    }
+
+    fun onWebVideoEnded() {
+        runOnMain {
+            if (_state.value.mode == CastMode.WEB && _state.value.queue.isNotEmpty()) {
+                playNextInQueue()
+            }
+        }
+    }
+
+    private fun playQueueEntry(item: QueueItem) {
+        val uri = item.mediaUri
+        val url = item.webUrl
+        when {
+            uri != null -> playVideo(uri, item.title)
+            !url.isNullOrBlank() -> castWeb(url, item.startSec, item.title)
         }
     }
 

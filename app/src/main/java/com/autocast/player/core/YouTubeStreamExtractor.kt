@@ -53,7 +53,8 @@ object YouTubeStreamExtractor {
         val hlsUrl: String?,
         val videoOptions: List<VideoOption>,
         val muxedOptions: List<VideoOption>,
-        val audioUrl: String?
+        val audioUrl: String?,
+        val originalAudioLanguage: String?
     )
 
     private fun ensureInitialized() {
@@ -102,6 +103,10 @@ object YouTubeStreamExtractor {
                         )
                         .firstOrNull()
                     val bestAudioUrl = bestAudio?.content
+                    val originalAudioLang = info.audioStreams
+                        .firstOrNull { it.audioTrackType == AudioTrackType.ORIGINAL }
+                        ?.audioLocale?.language?.takeIf { it.isNotBlank() }
+                        ?: bestAudio?.audioLocale?.language?.takeIf { it.isNotBlank() }
 
                     val videoOptions = buildVideoOptions(info, bestAudioUrl)
                     val muxedOptions = buildMuxedOptions(info)
@@ -112,7 +117,7 @@ object YouTubeStreamExtractor {
                             "videos=${videoOptions.size}, muxed=${muxedOptions.size}, " +
                             "audio=${bestAudioUrl != null} " +
                             "[type=${bestAudio?.audioTrackType}, locale=${bestAudio?.audioLocale?.language}, " +
-                            "fmt=${bestAudio?.format}, br=${bestAudio?.averageBitrate}])"
+                            "origLang=$originalAudioLang, fmt=${bestAudio?.format}, br=${bestAudio?.averageBitrate}])"
                     )
 
                     ExtractedYouTubeMedia(
@@ -122,7 +127,8 @@ object YouTubeStreamExtractor {
                         hlsUrl = hlsUrl,
                         videoOptions = videoOptions,
                         muxedOptions = muxedOptions,
-                        audioUrl = bestAudioUrl
+                        audioUrl = bestAudioUrl,
+                        originalAudioLanguage = originalAudioLang
                     )
                 } catch (t: Throwable) {
                     Log.w(TAG, "Extraction failed for $rawUrl: ${t.javaClass.simpleName}: ${t.message}")

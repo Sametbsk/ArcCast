@@ -30,7 +30,8 @@ object CastIntentHelper {
     fun dispatchUrl(
         context: Context,
         rawUrl: String,
-        initialTitle: String? = null
+        initialTitle: String? = null,
+        enqueue: Boolean = false
     ): CastDispatchResult {
         val trimmed = rawUrl.trim()
         if (trimmed.isEmpty()) {
@@ -59,16 +60,32 @@ object CastIntentHelper {
             val title = initialTitle?.takeIf { it.isNotBlank() }
                 ?: parsed.lastPathSegment?.takeIf { it.isNotBlank() }
                 ?: normalizedInput
-            CarCastController.playVideo(parsed, title)
-            CastDispatchResult(true, context.getString(R.string.toast_video_sent), normalizedInput)
+            if (enqueue) {
+                val queued = CarCastController.enqueueVideo(parsed, title)
+                val msg = if (queued) context.getString(R.string.toast_added_to_queue) else context.getString(R.string.toast_video_sent)
+                CastDispatchResult(true, msg, normalizedInput)
+            } else {
+                CarCastController.playVideo(parsed, title)
+                CastDispatchResult(true, context.getString(R.string.toast_video_sent), normalizedInput)
+            }
         } else {
             val (normalizedUrl, startSec) = normalizeSharedWebUrl(normalizedInput)
-            CarCastController.castWeb(normalizedUrl, startSec, initialTitle)
-            CastDispatchResult(true, context.getString(R.string.toast_sent_to_car), normalizedUrl)
+            if (enqueue) {
+                val queued = CarCastController.enqueueUrl(normalizedUrl, startSec, initialTitle)
+                val msg = if (queued) context.getString(R.string.toast_added_to_queue) else context.getString(R.string.toast_sent_to_car)
+                CastDispatchResult(true, msg, normalizedUrl)
+            } else {
+                CarCastController.castWeb(normalizedUrl, startSec, initialTitle)
+                CastDispatchResult(true, context.getString(R.string.toast_sent_to_car), normalizedUrl)
+            }
         }
     }
 
-    fun dispatchSharedIntent(context: Context, intent: Intent?): CastDispatchResult {
+    fun dispatchSharedIntent(
+        context: Context,
+        intent: Intent?,
+        enqueue: Boolean = false
+    ): CastDispatchResult {
         if (intent?.action != Intent.ACTION_SEND) {
             return CastDispatchResult(false, context.getString(R.string.toast_no_valid_share_link))
         }
@@ -92,8 +109,14 @@ object CastIntentHelper {
             }
             ShareShortcutHelper.reportShareUsed(context)
             val title = queryDisplayName(context, uri) ?: context.getString(R.string.title_shared_video)
-            CarCastController.playVideo(uri, title)
-            return CastDispatchResult(true, context.getString(R.string.toast_video_sent))
+            return if (enqueue) {
+                val queued = CarCastController.enqueueVideo(uri, title)
+                val msg = if (queued) context.getString(R.string.toast_added_to_queue) else context.getString(R.string.toast_video_sent)
+                CastDispatchResult(true, msg)
+            } else {
+                CarCastController.playVideo(uri, title)
+                CastDispatchResult(true, context.getString(R.string.toast_video_sent))
+            }
         }
 
         if (mime.startsWith("text/")) {
@@ -108,16 +131,17 @@ object CastIntentHelper {
                 .trimEnd('-', '–', ':', '|', ' ')
                 .takeIf { it.isNotBlank() }
             return dispatchUrl(
-                context,
-                extractedUrl,
-                subjectTitle?.takeIf { it.isNotBlank() } ?: prefixTitle
+                context = context,
+                rawUrl = extractedUrl,
+                initialTitle = subjectTitle?.takeIf { it.isNotBlank() } ?: prefixTitle,
+                enqueue = enqueue
             )
         }
 
         return CastDispatchResult(false, context.getString(R.string.toast_no_valid_share_link))
     }
 
-    fun dispatchFromClipboard(context: Context): CastDispatchResult {
+    fun dispatchFromClipboard(context: Context, enqueue: Boolean = false): CastDispatchResult {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         val clipText = clipboard?.primaryClip
             ?.takeIf { it.itemCount > 0 }
@@ -132,7 +156,7 @@ object CastIntentHelper {
             .trim()
             .trimEnd('-', '–', ':', '|', ' ')
             .takeIf { it.isNotBlank() }
-        return dispatchUrl(context, url, prefixTitle)
+        return dispatchUrl(context, url, prefixTitle, enqueue = enqueue)
     }
 
     fun isYouTubeUrl(url: String): Boolean {

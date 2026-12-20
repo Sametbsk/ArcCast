@@ -8,6 +8,9 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.MediaMetadata
+import android.media.session.MediaSession
+import android.media.session.PlaybackState
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
@@ -18,6 +21,7 @@ import androidx.core.content.ContextCompat
 import com.autocast.player.R
 import com.autocast.player.core.AppSettings
 import com.autocast.player.core.CarCastController
+import com.autocast.player.core.CastIntentHelper
 import com.autocast.player.ui.ClipboardCastActivity
 import com.autocast.player.ui.MainActivity
 
@@ -25,11 +29,14 @@ class PlaybackForegroundService : Service() {
 
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var mediaSession: MediaSession? = null
 
     override fun onCreate() {
         super.onCreate()
         ensureChannel(this)
+        setupMediaSession()
         CarCastController.onNotificationUpdate = {
+            syncMediaSession()
             updateNotification()
         }
     }
@@ -59,6 +66,7 @@ class PlaybackForegroundService : Service() {
             return START_NOT_STICKY
         }
         acquireWakeLock()
+        syncMediaSession()
         return START_NOT_STICKY
     }
 
@@ -66,8 +74,114 @@ class PlaybackForegroundService : Service() {
 
     override fun onDestroy() {
         CarCastController.onNotificationUpdate = null
+        releaseMediaSession()
         releaseWakeLock()
         super.onDestroy()
+    }
+
+    private fun setupMediaSession() {
+        val session = MediaSession(this, "ArcCastSession")
+        session.setCallback(object : MediaSession.Callback() {
+            override fun onPlay() {
+                if (!CarCastController.state.value.isPlaying) {
+                    CarCastController.togglePlayPause()
+                }
+            }
+
+            override fun onPause() {
+                if (CarCastController.state.value.isPlaying) {
+                    CarCastController.togglePlayPause()
+                }
+            }
+
+            override fun onSkipToNext() {
+                val state = CarCastController.state.value
+                when {
+                    state.isLiveStream && state.activeChannelId != null ->
+                        CarCastController.switchLiveChannel(1)
+                    state.queue.isNotEmpty() ->
+                        CarCastController.playNextInQueue()
+                    else ->
+                        CarCastController.seekBy(10_000L)
+                }
+            }
+
+            override fun onSkipToPrevious() {
+                val state = CarCastController.state.value
+                if (state.isLiveStream && state.activeChannelId != null) {
+                    CarCastController.switchLiveChannel(-1)
+                } else {
+                    CarCastController.seekBy(-10_000L)
+                }
+            }
+
+            override fun onStop() {
+                CarCastController.stopCasting()
+                stopSelf()
+            }
+
+            override fun onSeekTo(pos: Long) {
+                CarCastController.seekTo(pos)
+            }
+        })
+        mediaSession = session
+    }
+
+    private fun syncMediaSession() {
+        val session = mediaSession ?: return
+        val state = CarCastController.state.value
+        if (state.mode == CarCastController.CastMode.IDLE) {
+            session.isActive = false
+            session.setPlaybackState(
+                PlaybackState.Builder()
+                    .setState(PlaybackState.STATE_STOPPED, 0L, 0f)
+                    .build()
+            )
+            return
+        }
+
+        val sourceLabel = when {
+            state.isLiveStream && state.activeChannelId != null -> getString(R.string.nav_live_tv)
+            state.webUrl.isNotBlank() -> CastIntentHelper.detectSourceLabel(state.webUrl)
+            else -> getString(R.string.app_name)
+        }
+        val title = state.mediaTitle.ifBlank { getString(R.string.app_name) }
+
+        val metadataBuilder = MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, title)
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, sourceLabel)
+        if (!state.isLiveStream && state.durationMs > 0L) {
+            metadataBuilder.putLong(MediaMetadata.METADATA_KEY_DURATION, state.durationMs)
+        }
+        session.setMetadata(metadataBuilder.build())
+
+        val actions = PlaybackState.ACTION_PLAY or
+            PlaybackState.ACTION_PAUSE or
+            PlaybackState.ACTION_PLAY_PAUSE or
+            PlaybackState.ACTION_SKIP_TO_NEXT or
+            PlaybackState.ACTION_SKIP_TO_PREVIOUS or
+            PlaybackState.ACTION_STOP or
+            PlaybackState.ACTION_SEEK_TO
+
+        val pbState = if (state.isPlaying) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
+        val speed = if (state.isPlaying) 1f else 0f
+        session.setPlaybackState(
+            PlaybackState.Builder()
+                .setActions(actions)
+                .setState(pbState, state.positionMs.coerceAtLeast(0L), speed)
+                .build()
+        )
+        if (!session.isActive) {
+            session.isActive = true
+        }
+    }
+
+    private fun releaseMediaSession() {
+        mediaSession?.let {
+            it.isActive = false
+            it.release()
+        }
+        mediaSession = null
     }
 
     private fun acquireWakeLock() {

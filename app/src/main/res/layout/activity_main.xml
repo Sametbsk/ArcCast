@@ -394,6 +394,78 @@
                     </LinearLayout>
                 </LinearLayout>
 
+                <!-- Up Next Queue Card (Visible only when queue is non-empty) -->
+                <LinearLayout
+                    android:id="@+id/queueCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_obsidian_card"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="20dp"
+                    android:paddingVertical="14dp"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/tvQueueHeader"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnQueueNext"
+                            style="@style/Widget.Material3.Button.UnelevatedButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="34dp"
+                            android:layout_marginEnd="6dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="12dp"
+                            android:text="@string/btn_queue_next"
+                            android:textColor="@color/accent_fg"
+                            android:textSize="12sp"
+                            app:backgroundTint="@color/accent_bg"
+                            app:cornerRadius="999dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnQueueClear"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="34dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/btn_queue_clear"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp"
+                            app:cornerRadius="999dp" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="10dp"
+                        android:layout_marginBottom="4dp"
+                        android:background="@color/stroke_subtle" />
+
+                    <LinearLayout
+                        android:id="@+id/queueItemsContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </LinearLayout>
+
                 <!-- Calm Quick-Cast Bottom Dock -->
                 <LinearLayout
                     android:id="@+id/quickCastDock"
@@ -431,12 +503,33 @@
                             android:layout_marginStart="8dp"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
-                            android:paddingHorizontal="18dp"
+                            android:paddingHorizontal="16dp"
                             android:text="@string/btn_send"
                             android:textColor="@color/accent_fg"
                             android:textSize="13sp"
                             app:backgroundTint="@color/accent_bg"
                             app:cornerRadius="999dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnQueueUrl"
+                            style="@style/Widget.Material3.Button.UnelevatedButton"
+                            android:layout_width="46dp"
+                            android:layout_height="46dp"
+                            android:layout_marginStart="6dp"
+                            android:contentDescription="@string/btn_add_to_queue"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:padding="0dp"
+                            app:backgroundTint="@color/bg_surface"
+                            app:cornerRadius="999dp"
+                            app:icon="@drawable/ic_add"
+                            app:iconGravity="textStart"
+                            app:iconPadding="0dp"
+                            app:iconSize="20dp"
+                            app:iconTint="@color/text_primary"
+                            app:strokeColor="@color/stroke_subtle"
+                            app:strokeWidth="1dp" />
                     </LinearLayout>
 
                     <LinearLayout

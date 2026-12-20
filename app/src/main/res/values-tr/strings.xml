@@ -205,6 +205,13 @@
     <string name="shortcut_short_label">Araç Ekranına Gönder</string>
     <string name="shortcut_long_label">ArcCast ile araç ekranına gönder</string>
     <string name="shortcut_person_name">Araç Ekranı</string>
+    <string name="share_queue_label">ArcCast · Sıraya Ekle</string>
+    <string name="toast_added_to_queue">Sıraya eklendi</string>
+    <string name="queue_header_format">Sıradaki · %1$d</string>
+    <string name="btn_queue_next">Sonraki</string>
+    <string name="btn_queue_clear">Temizle</string>
+    <string name="btn_add_to_queue">Sıraya ekle</string>
+    <string name="toast_queue_cleared">Sıra temizlendi</string>
 
     <!-- Notification -->
     <string name="notif_channel_name">ArcCast Oynatma</string>

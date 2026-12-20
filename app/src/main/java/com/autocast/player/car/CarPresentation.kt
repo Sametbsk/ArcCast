@@ -58,6 +58,7 @@ class CarPresentation(
     private var activeWebUserAgent: String = MOBILE_UA
     @Volatile
     private var sniffedForRequestId: Long = -1L
+    private var endedReportedRequestId: Long = -1L
     private var pendingStartSec: Double = 0.0
 
     private var customView: View? = null
@@ -171,6 +172,7 @@ class CarPresentation(
         activeWebRequestId = -1L
         activeWebPageUrl = ""
         sniffedForRequestId = -1L
+        endedReportedRequestId = -1L
         hasRenderedFrameForCurrentVideo = false
         lastVideoKey = ""
     }
@@ -249,6 +251,7 @@ class CarPresentation(
             activeWebRequestId = state.webRequestId
             activeWebPageUrl = state.webUrl
             sniffedForRequestId = -1L
+            endedReportedRequestId = -1L
             pendingStartSec = state.webStartSec
             val targetUa = if (CastIntentHelper.isYouTubeUrl(state.webUrl)) MOBILE_UA else DESKTOP_UA
             activeWebUserAgent = targetUa
@@ -1079,6 +1082,7 @@ class CarPresentation(
                             duration: v && isFinite(v.duration) && v.duration > 0 ? v.duration : 0,
                             playing: v ? !v.paused : false,
                             muted: v ? !!v.muted : false,
+                            ended: v ? !!v.ended : false,
                             canSkipAd: canSkipAd,
                             videoReady: !!(v && v.readyState >= 2 && v.videoWidth > 0 && (!v.paused || v.currentTime > 0))
                         });
@@ -1102,6 +1106,7 @@ class CarPresentation(
             val duration = json.optDouble("duration", 0.0)
             val playing = json.optBoolean("playing", false)
             val muted = json.optBoolean("muted", false)
+            val ended = json.optBoolean("ended", false)
             val canSkipAd = json.optBoolean("canSkipAd", false)
             val videoReady = json.optBoolean("videoReady", false)
             CarCastController.updateWebProgress(url, title, time, duration, playing, muted, canSkipAd)
@@ -1110,6 +1115,10 @@ class CarPresentation(
             }
             if (isLoadingVisible && (videoReady || canSkipAd)) {
                 hideLoadingOverlay(animate = true)
+            }
+            if (ended && duration > 5.0 && endedReportedRequestId != lastLoadedRequestId) {
+                endedReportedRequestId = lastLoadedRequestId
+                CarCastController.onWebVideoEnded()
             }
         } catch (_: Exception) {
             // Ignore transient JS parse issues during page navigation.

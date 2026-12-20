@@ -5,6 +5,7 @@
 
 # Keep transparent share / clipboard receiver activities
 -keep class com.autocast.player.ui.ShareReceiverActivity { *; }
+-keep class com.autocast.player.ui.QueueShareReceiverActivity { *; }
 -keep class com.autocast.player.ui.ClipboardCastActivity { *; }
 
 # Keep custom View constructors used from XML layouts

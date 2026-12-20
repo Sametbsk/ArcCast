@@ -205,6 +205,13 @@
     <string name="shortcut_short_label">Cast to Car</string>
     <string name="shortcut_long_label">Cast to car with ArcCast</string>
     <string name="shortcut_person_name">Car Display</string>
+    <string name="share_queue_label">ArcCast · Add to Queue</string>
+    <string name="toast_added_to_queue">Added to queue</string>
+    <string name="queue_header_format">Up Next · %1$d</string>
+    <string name="btn_queue_next">Next</string>
+    <string name="btn_queue_clear">Clear</string>
+    <string name="btn_add_to_queue">Add to queue</string>
+    <string name="toast_queue_cleared">Queue cleared</string>
 
     <!-- Notification -->
     <string name="notif_channel_name">ArcCast Playback</string>
