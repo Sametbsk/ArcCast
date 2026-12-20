@@ -498,7 +498,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val rawNotes = release.releaseNotes.ifBlank { getString(R.string.dialog_update_no_notes) }
-        dialogBinding.tvUpdateNotes.text = formatMarkdownNotes(rawNotes)
+        dialogBinding.tvUpdateNotes.text = formatMarkdownNotes(extractLocalizedReleaseNotes(rawNotes))
 
         val maxNotesHeight = (resources.displayMetrics.heightPixels * 0.45f).toInt()
         dialogBinding.svUpdateNotes.post {
@@ -528,6 +528,35 @@ class MainActivity : AppCompatActivity() {
         }
 
         dialog.show()
+    }
+
+    private fun extractLocalizedReleaseNotes(rawNotes: String): String {
+        val trRegex = Regex(
+            "<!--\\s*lang:tr\\s*-->([\\s\\S]*?)(?:<!--\\s*/lang:tr\\s*-->|$)",
+            RegexOption.IGNORE_CASE
+        )
+        val match = trRegex.find(rawNotes) ?: return rawNotes.trim()
+
+        val isTurkish = resources.configuration.locales.get(0)?.language?.lowercase(Locale.US) == "tr"
+        val trSection = match.groupValues[1]
+            .replace(Regex("</?(?:details|summary)[^>]*>", RegexOption.IGNORE_CASE), "")
+            .trim()
+
+        val detailsWithTrRegex = Regex(
+            "<details>[\\s\\S]*?<!--\\s*lang:tr\\s*-->[\\s\\S]*?</details>",
+            RegexOption.IGNORE_CASE
+        )
+        val enSection = if (detailsWithTrRegex.containsMatchIn(rawNotes)) {
+            detailsWithTrRegex.replace(rawNotes, "").trim()
+        } else {
+            rawNotes.substring(0, match.range.first).trim()
+        }
+
+        return if (isTurkish && trSection.isNotBlank()) {
+            trSection
+        } else {
+            enSection.ifBlank { rawNotes.trim() }
+        }
     }
 
     private fun formatMarkdownNotes(markdown: String): CharSequence {
