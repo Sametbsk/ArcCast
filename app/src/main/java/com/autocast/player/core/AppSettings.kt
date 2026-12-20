@@ -16,15 +16,23 @@ object AppSettings {
     private const val KEY_SILENT_SHARE = "silent_share_enabled"
     private const val KEY_QUICK_TILE = "quick_tile_enabled"
     private const val KEY_NOTIF_PASTE = "notif_paste_enabled"
+    private const val KEY_WEB_SNIFFER = "web_video_sniffer_enabled"
+    private const val KEY_AUDIO_DELAY_MS = "audio_delay_ms"
     private const val KEY_AUTO_UPDATE = "auto_update_check_enabled"
     private const val KEY_LAST_UPDATE_CHECK = "last_update_check_ms"
     private const val KEY_ONBOARDING_DONE = "onboarding_completed"
     private const val AUTO_UPDATE_INTERVAL_MS = 12L * 60L * 60L * 1000L
 
+    const val MIN_AUDIO_DELAY_MS = -1000
+    const val MAX_AUDIO_DELAY_MS = 1000
+    const val AUDIO_DELAY_STEP_MS = 50
+
     data class Settings(
         val silentShareEnabled: Boolean = true,
         val quickTileEnabled: Boolean = true,
         val notificationPasteActionEnabled: Boolean = true,
+        val webVideoSnifferEnabled: Boolean = true,
+        val audioDelayMs: Int = 0,
         val autoUpdateCheckEnabled: Boolean = true
     )
 
@@ -44,9 +52,12 @@ object AppSettings {
             silentShareEnabled = sp.getBoolean(KEY_SILENT_SHARE, true),
             quickTileEnabled = sp.getBoolean(KEY_QUICK_TILE, true),
             notificationPasteActionEnabled = sp.getBoolean(KEY_NOTIF_PASTE, true),
+            webVideoSnifferEnabled = sp.getBoolean(KEY_WEB_SNIFFER, true),
+            audioDelayMs = sp.getInt(KEY_AUDIO_DELAY_MS, 0).coerceIn(MIN_AUDIO_DELAY_MS, MAX_AUDIO_DELAY_MS),
             autoUpdateCheckEnabled = sp.getBoolean(KEY_AUTO_UPDATE, true)
         )
         _settings.value = loaded
+        CarCastController.setAudioDelayMs(loaded.audioDelayMs)
         syncQuickTileComponent(ctx, loaded.quickTileEnabled)
     }
 
@@ -65,6 +76,18 @@ object AppSettings {
         prefs?.edit()?.putBoolean(KEY_NOTIF_PASTE, enabled)?.apply()
         _settings.value = _settings.value.copy(notificationPasteActionEnabled = enabled)
         CarCastController.onNotificationUpdate?.invoke()
+    }
+
+    fun setWebVideoSnifferEnabled(enabled: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_WEB_SNIFFER, enabled)?.apply()
+        _settings.value = _settings.value.copy(webVideoSnifferEnabled = enabled)
+    }
+
+    fun setAudioDelayMs(delayMs: Int) {
+        val clamped = delayMs.coerceIn(MIN_AUDIO_DELAY_MS, MAX_AUDIO_DELAY_MS)
+        prefs?.edit()?.putInt(KEY_AUDIO_DELAY_MS, clamped)?.apply()
+        _settings.value = _settings.value.copy(audioDelayMs = clamped)
+        CarCastController.setAudioDelayMs(clamped)
     }
 
     fun setAutoUpdateCheckEnabled(enabled: Boolean) {

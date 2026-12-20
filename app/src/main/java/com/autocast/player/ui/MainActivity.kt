@@ -50,6 +50,7 @@ import com.autocast.player.databinding.ActivityMainBinding
 import com.autocast.player.databinding.DialogActionMenuBinding
 import com.autocast.player.databinding.DialogAddChannelBinding
 import com.autocast.player.databinding.DialogImportM3uUrlBinding
+import com.autocast.player.databinding.DialogImportXtreamBinding
 import com.autocast.player.databinding.DialogObsidianConfirmBinding
 import com.autocast.player.databinding.DialogQualityPickerBinding
 import com.autocast.player.databinding.DialogUpdateAvailableBinding
@@ -207,6 +208,7 @@ class MainActivity : AppCompatActivity() {
         binding.switchSilentShare.isChecked = current.silentShareEnabled
         binding.switchQuickTile.isChecked = current.quickTileEnabled
         binding.switchNotifPaste.isChecked = current.notificationPasteActionEnabled
+        binding.switchWebSniffer.isChecked = current.webVideoSnifferEnabled
 
         fun updateAddTileVisibility(enabled: Boolean) {
             binding.btnAddQuickTile.visibility =
@@ -227,6 +229,9 @@ class MainActivity : AppCompatActivity() {
         }
         binding.switchNotifPaste.setOnCheckedChangeListener { _, isChecked ->
             AppSettings.setNotificationPasteActionEnabled(isChecked)
+        }
+        binding.switchWebSniffer.setOnCheckedChangeListener { _, isChecked ->
+            AppSettings.setWebVideoSnifferEnabled(isChecked)
         }
 
         binding.btnAddQuickTile.setOnClickListener {
@@ -256,6 +261,47 @@ class MainActivity : AppCompatActivity() {
             openBatterySettings()
         }
         updateBatteryStatusBadge()
+
+        fun renderAudioDelay(delayMs: Int) {
+            binding.tvAudioDelayValue.text = when {
+                delayMs > 0 -> "+$delayMs ms"
+                else -> "$delayMs ms"
+            }
+            val targetProgress = (delayMs - AppSettings.MIN_AUDIO_DELAY_MS) / AppSettings.AUDIO_DELAY_STEP_MS
+            if (binding.seekAudioDelay.progress != targetProgress) {
+                binding.seekAudioDelay.progress = targetProgress
+            }
+        }
+        renderAudioDelay(current.audioDelayMs)
+
+        binding.seekAudioDelay.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    val delayMs = AppSettings.MIN_AUDIO_DELAY_MS + progress * AppSettings.AUDIO_DELAY_STEP_MS
+                    AppSettings.setAudioDelayMs(delayMs)
+                    binding.tvAudioDelayValue.text = if (delayMs > 0) "+$delayMs ms" else "$delayMs ms"
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+        binding.btnAudioDelayMinus.setOnClickListener {
+            val next = (AppSettings.settings.value.audioDelayMs - AppSettings.AUDIO_DELAY_STEP_MS)
+                .coerceIn(AppSettings.MIN_AUDIO_DELAY_MS, AppSettings.MAX_AUDIO_DELAY_MS)
+            AppSettings.setAudioDelayMs(next)
+            renderAudioDelay(next)
+        }
+        binding.btnAudioDelayPlus.setOnClickListener {
+            val next = (AppSettings.settings.value.audioDelayMs + AppSettings.AUDIO_DELAY_STEP_MS)
+                .coerceIn(AppSettings.MIN_AUDIO_DELAY_MS, AppSettings.MAX_AUDIO_DELAY_MS)
+            AppSettings.setAudioDelayMs(next)
+            renderAudioDelay(next)
+        }
+        binding.btnAudioDelayReset.setOnClickListener {
+            AppSettings.setAudioDelayMs(0)
+            renderAudioDelay(0)
+        }
 
         binding.switchAutoUpdate.isChecked = current.autoUpdateCheckEnabled
         binding.switchAutoUpdate.setOnCheckedChangeListener { _, isChecked ->
@@ -679,7 +725,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnBack10.setOnClickListener {
             val s = CarCastController.state.value
             when {
-                s.isLiveStream -> CarCastController.switchLiveChannel(-1)
+                s.isLiveStream && s.activeChannelId != null -> CarCastController.switchLiveChannel(-1)
                 s.mode == CarCastController.CastMode.VIDEO -> CarCastController.seekVideoBy(-10_000L)
                 s.mode == CarCastController.CastMode.WEB ->
                     CarCastController.sendWebCommand(CarCastController.WebCommand.SeekBack)
@@ -689,7 +735,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnFwd10.setOnClickListener {
             val s = CarCastController.state.value
             when {
-                s.isLiveStream -> CarCastController.switchLiveChannel(1)
+                s.isLiveStream && s.activeChannelId != null -> CarCastController.switchLiveChannel(1)
                 s.mode == CarCastController.CastMode.VIDEO -> CarCastController.seekVideoBy(10_000L)
                 s.mode == CarCastController.CastMode.WEB ->
                     CarCastController.sendWebCommand(CarCastController.WebCommand.SeekForward)
@@ -704,13 +750,9 @@ class MainActivity : AppCompatActivity() {
             CarCastController.stopCasting()
         }
 
-        // Audio, subtitle & quality controls
+        // Audio & quality controls
         binding.btnToggleMute.setOnClickListener {
             CarCastController.toggleMute()
-        }
-
-        binding.btnToggleCaptions.setOnClickListener {
-            CarCastController.toggleCaptions()
         }
 
         binding.btnQuality.setOnClickListener {
@@ -722,7 +764,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnReloadWeb.setOnClickListener {
-            CarCastController.sendWebCommand(CarCastController.WebCommand.Reload)
+            CarCastController.reloadCurrent()
         }
 
         binding.videoSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -808,6 +850,11 @@ class MainActivity : AppCompatActivity() {
                 R.string.option_import_m3u_url,
                 R.string.option_import_m3u_url_desc
             ) { showImportM3uUrlDialog() },
+            MenuEntry(
+                R.drawable.ic_live_tv,
+                R.string.option_import_xtream,
+                R.string.option_import_xtream_desc
+            ) { showImportXtreamDialog() },
             MenuEntry(
                 R.drawable.ic_video_file,
                 R.string.option_import_m3u_file,
@@ -940,6 +987,59 @@ class MainActivity : AppCompatActivity() {
         }
         dialogBinding.btnM3uCancel.setOnClickListener { dialog.dismiss() }
         dialogBinding.btnM3uImport.setOnClickListener { submit() }
+        dialog.show()
+    }
+
+    private fun showImportXtreamDialog() {
+        val dialogBinding = DialogImportXtreamBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        fun submit() {
+            val server = dialogBinding.etXtreamServer.text?.toString()?.trim().orEmpty()
+            val user = dialogBinding.etXtreamUser.text?.toString()?.trim().orEmpty()
+            val pass = dialogBinding.etXtreamPass.text?.toString()?.trim().orEmpty()
+            if (server.isEmpty() || user.isEmpty() || pass.isEmpty()) {
+                Toast.makeText(this, R.string.toast_xtream_fill_fields, Toast.LENGTH_SHORT).show()
+                return
+            }
+            val replace = dialogBinding.switchReplaceXtream.isChecked
+            dialog.dismiss()
+            Toast.makeText(this, R.string.toast_downloading_list, Toast.LENGTH_SHORT).show()
+            lifecycleScope.launch {
+                try {
+                    val count = TvChannelRepository.importFromXtream(server, user, pass, replace)
+                    val msg = if (count > 0) {
+                        getString(R.string.toast_imported_count, count)
+                    } else {
+                        getString(R.string.toast_no_channels_in_list)
+                    }
+                    Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        getString(
+                            R.string.toast_m3u_download_failed,
+                            e.message ?: getString(R.string.toast_unknown_error)
+                        ),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+
+        dialogBinding.etXtreamPass.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_GO) {
+                submit()
+                true
+            } else {
+                false
+            }
+        }
+        dialogBinding.btnXtreamCancel.setOnClickListener { dialog.dismiss() }
+        dialogBinding.btnXtreamImport.setOnClickListener { submit() }
         dialog.show()
     }
 
@@ -1272,14 +1372,16 @@ class MainActivity : AppCompatActivity() {
                 val isVideo = state.mode == CarCastController.CastMode.VIDEO
                 val isWeb = state.mode == CarCastController.CastMode.WEB
                 val isLive = state.isLiveStream
+                val isLiveTvChannel = state.isLiveStream && state.activeChannelId != null
 
                 binding.activeMediaGroup.visibility = if (isIdle) View.GONE else View.VISIBLE
                 binding.idleStateGroup.visibility = if (isIdle) View.VISIBLE else View.GONE
                 binding.videoSeekContainer.visibility = if (!isIdle && !isLive) View.VISIBLE else View.GONE
-                binding.btnReloadWeb.visibility = if (isWeb) View.VISIBLE else View.GONE
+                binding.btnReloadWeb.visibility =
+                    if (isWeb || (isVideo && state.webUrl.isNotBlank())) View.VISIBLE else View.GONE
                 binding.btnSkipAd.visibility = if (isWeb) View.VISIBLE else View.GONE
 
-                if (isLive) {
+                if (isLiveTvChannel) {
                     binding.btnBack10.text = "‹"
                     binding.btnFwd10.text = "›"
                     binding.btnBack10.contentDescription = getString(R.string.btn_prev_channel)
@@ -1293,7 +1395,8 @@ class MainActivity : AppCompatActivity() {
 
                 if (!isIdle) {
                     binding.tvMediaSource.text = when {
-                        isLive -> getString(R.string.nav_live_tv)
+                        isLiveTvChannel -> getString(R.string.nav_live_tv)
+                        state.webUrl.isNotBlank() -> CastIntentHelper.detectSourceLabel(state.webUrl)
                         isVideo -> getString(R.string.source_local_video)
                         else -> CastIntentHelper.detectSourceLabel(state.webUrl)
                     }
@@ -1320,18 +1423,6 @@ class MainActivity : AppCompatActivity() {
                     binding.btnToggleMute.iconTint = ColorStateList.valueOf(colorTextPrimary)
                 }
 
-                if (state.captionsEnabled) {
-                    binding.btnToggleCaptions.text = getString(R.string.btn_captions_on)
-                    binding.btnToggleCaptions.backgroundTintList = ColorStateList.valueOf(colorConnectedBg)
-                    binding.btnToggleCaptions.setTextColor(colorConnected)
-                    binding.btnToggleCaptions.iconTint = ColorStateList.valueOf(colorConnected)
-                } else {
-                    binding.btnToggleCaptions.text = getString(R.string.btn_captions_off)
-                    binding.btnToggleCaptions.backgroundTintList = ColorStateList.valueOf(colorPill)
-                    binding.btnToggleCaptions.setTextColor(colorTextSecondary)
-                    binding.btnToggleCaptions.iconTint = ColorStateList.valueOf(colorTextSecondary)
-                }
-
                 if (isWeb) {
                     if (state.canSkipAd) {
                         binding.btnSkipAd.backgroundTintList = ColorStateList.valueOf(
@@ -1347,8 +1438,17 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
+                val qLabel = qualityLabel(state.preferredQuality)
+                val qSuffix = if (isVideo && state.activeVideoHeight > 0 &&
+                    (state.preferredQuality == CarCastController.VideoQuality.AUTO ||
+                        state.activeVideoHeight != state.preferredQuality.maxHeight)
+                ) {
+                    " (${state.activeVideoHeight}p)"
+                } else {
+                    ""
+                }
                 binding.btnQuality.text =
-                    "${getString(R.string.btn_quality_prefix)}: ${qualityLabel(state.preferredQuality)}"
+                    "${getString(R.string.btn_quality_prefix)}: $qLabel$qSuffix"
 
                 if (!isUserSeeking && !isIdle && !isLive) {
                     val durLong = state.durationMs.coerceAtLeast(0L)

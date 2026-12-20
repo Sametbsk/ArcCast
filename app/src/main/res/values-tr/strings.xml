@@ -85,6 +85,13 @@
     <string name="dialog_add_channel_subtitle">M3U listesi içe aktarın veya manuel kanal ekleyin</string>
     <string name="option_import_m3u_url">M3U Linki İçe Aktar</string>
     <string name="option_import_m3u_url_desc">URL adresinden kanal listesi indir</string>
+    <string name="option_import_xtream">Xtream Codes Girişi</string>
+    <string name="option_import_xtream_desc">Sunucu, kullanıcı adı ve şifre ile liste ekle</string>
+    <string name="dialog_xtream_subtitle">Kendi Xtream Codes yayın bilgilerinizi girin</string>
+    <string name="dialog_xtream_server_hint">http://ornek.com:8080</string>
+    <string name="dialog_xtream_user_hint">Kullanıcı Adı</string>
+    <string name="dialog_xtream_pass_hint">Şifre</string>
+    <string name="toast_xtream_fill_fields">Lütfen sunucu, kullanıcı adı ve şifreyi girin</string>
     <string name="option_import_m3u_file">M3U Dosyası Seç</string>
     <string name="option_import_m3u_file_desc">Telefondaki .m3u / .m3u8 dosyasını aç</string>
     <string name="option_add_single_channel">Tek Kanal Ekle</string>
@@ -138,6 +145,11 @@
     <string name="settings_tips_title">Hızlı Kullanım İpuçları</string>
     <string name="settings_tips_body">• Paylaş menüsünde \"Daha fazla\" içinden ArcCast\'a uzun basıp Sabitle diyerek her zaman en üste alabilirsiniz.\n• Herhangi bir uygulamada bağlantıyı kopyalayıp üst paneldeki karodan veya bildirimdeki \"Panodan Gönder\" butonundan uygulamanızdan çıkmadan yeni video açabilirsiniz.</string>
     <string name="setting_updates_title">Güncellemeler</string>
+    <string name="setting_audio_delay_title">Ses Gecikmesi (Senkron)</string>
+    <string name="setting_audio_delay_desc">Kablosuz veya Bluetooth ses gecikmesini dengeleyin. Ses görüntünün gerisinde kalıyorsa eksi değer kullanın.</string>
+    <string name="btn_reset_delay">Sıfırla</string>
+    <string name="setting_web_sniffer_title">Web Akışlarını Otomatik Yakala</string>
+    <string name="setting_web_sniffer_desc">Web sayfalarındaki HLS, DASH ve MP4 video akışlarını otomatik yakalayıp ExoPlayer ile doğrudan oynatır. Hata olursa WebView\'a döner.</string>
     <string name="setting_auto_update_title">Otomatik Güncelleme Kontrolü</string>
     <string name="setting_auto_update_desc">Uygulama açıldığında GitHub Releases üzerinden yeni sürüm olup olmadığını sessizce kontrol eder.</string>
     <string name="btn_check_updates">Güncellemeleri Kontrol Et</string>

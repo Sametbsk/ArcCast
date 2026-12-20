@@ -10,6 +10,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 object TvChannelRepository {
 
@@ -107,7 +108,8 @@ object TvChannelRepository {
                 connectTimeout = 12_000
                 readTimeout = 12_000
                 requestMethod = "GET"
-                setRequestProperty("User-Agent", "ArcCast/1.1.0")
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", "ArcCast/1.1.1")
             }
             try {
                 val code = conn.responseCode
@@ -120,6 +122,33 @@ object TvChannelRepository {
                 conn.disconnect()
             }
         }
+
+    suspend fun importFromXtream(
+        serverUrl: String,
+        username: String,
+        password: String,
+        replaceExisting: Boolean
+    ): Int = withContext(Dispatchers.IO) {
+        val rawBase = serverUrl.trim().trimEnd('/')
+        val base = if (
+            rawBase.startsWith("http://", ignoreCase = true) ||
+            rawBase.startsWith("https://", ignoreCase = true)
+        ) {
+            rawBase
+        } else {
+            "http://$rawBase"
+        }
+        val u = URLEncoder.encode(username.trim(), "UTF-8")
+        val p = URLEncoder.encode(password.trim(), "UTF-8")
+        val hlsPlaylist = "$base/get.php?username=$u&password=$p&type=m3u_plus&output=m3u8"
+        val tsPlaylist = "$base/get.php?username=$u&password=$p&type=m3u_plus&output=ts"
+
+        val hlsResult = runCatching { importFromM3uUrl(hlsPlaylist, replaceExisting) }
+        val hlsCount = hlsResult.getOrNull() ?: 0
+        if (hlsCount > 0) return@withContext hlsCount
+
+        importFromM3uUrl(tsPlaylist, replaceExisting)
+    }
 
     fun clearAllChannels() {
         _channels.value = emptyList()

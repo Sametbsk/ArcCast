@@ -18,7 +18,13 @@ object CastIntentHelper {
     )
 
     private val URL_REGEX = Regex("https?://[^\\s<>\"']+")
-    private val DIRECT_VIDEO_EXTENSIONS = listOf(".mp4", ".m3u8", ".mpd", ".mkv", ".webm", ".mov")
+    private val DIRECT_VIDEO_EXTENSIONS = listOf(
+        ".mp4", ".m3u8", ".mpd", ".mkv", ".webm", ".mov", ".ts", ".flv", ".m4v", ".avi", ".3gp"
+    )
+    private val XTREAM_STREAM_REGEX = Regex(
+        "^/(?:live|movie|series)/[^/]+/[^/]+/\\d+(?:\\.[a-z0-9]+)?$",
+        RegexOption.IGNORE_CASE
+    )
     private val TRAILING_URL_CHARS = charArrayOf('.', ',', ')', '>', ']', '"', '\'', '!', '?')
 
     fun dispatchUrl(
@@ -42,8 +48,11 @@ object CastIntentHelper {
         }
 
         val parsed = Uri.parse(normalizedInput)
-        val pathLower = parsed.path.orEmpty().lowercase(Locale.US)
+        val rawPath = parsed.path.orEmpty()
+        val pathLower = rawPath.lowercase(Locale.US)
+        val isXtreamStream = XTREAM_STREAM_REGEX.matches(rawPath)
         val isDirectMedia = DIRECT_VIDEO_EXTENSIONS.any { pathLower.endsWith(it) } ||
+            isXtreamStream ||
             normalizedInput.startsWith("content://")
 
         return if (isDirectMedia) {

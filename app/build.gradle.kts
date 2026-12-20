@@ -30,8 +30,8 @@ android {
         applicationId = "io.github.sametbsk.arccast"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.2.0"
     }
 
     signingConfigs {
@@ -69,6 +69,7 @@ android {
     }
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -81,6 +82,9 @@ kotlin {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.4")
+    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.27.1")
+
     implementation("androidx.car.app:app:1.7.0")
 
     implementation("androidx.media3:media3-exoplayer:1.8.1")

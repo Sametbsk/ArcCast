@@ -85,6 +85,13 @@
     <string name="dialog_add_channel_subtitle">Import an M3U playlist or add a stream manually</string>
     <string name="option_import_m3u_url">Import M3U Link</string>
     <string name="option_import_m3u_url_desc">Download channels from a playlist URL</string>
+    <string name="option_import_xtream">Xtream Codes Login</string>
+    <string name="option_import_xtream_desc">Import channels with server, username &amp; password</string>
+    <string name="dialog_xtream_subtitle">Enter your own Xtream Codes playlist details</string>
+    <string name="dialog_xtream_server_hint">http://example.com:8080</string>
+    <string name="dialog_xtream_user_hint">Username</string>
+    <string name="dialog_xtream_pass_hint">Password</string>
+    <string name="toast_xtream_fill_fields">Please fill server, username, and password</string>
     <string name="option_import_m3u_file">Choose M3U File</string>
     <string name="option_import_m3u_file_desc">Open a .m3u or .m3u8 file on your phone</string>
     <string name="option_add_single_channel">Add Single Channel</string>
@@ -138,6 +145,11 @@
     <string name="settings_tips_title">Quick Tips</string>
     <string name="settings_tips_body">• Long-press ArcCast inside the system Share sheet and tap Pin to keep it at the top.\n• Copy a link in any app and tap the Quick Settings tile or the notification\'s \"Paste &amp; Cast\" button to switch videos without leaving your app.</string>
     <string name="setting_updates_title">Updates</string>
+    <string name="setting_audio_delay_title">Audio Sync (Delay)</string>
+    <string name="setting_audio_delay_desc">Adjust audio-video sync for wireless or Bluetooth speakers. Use negative values if audio lags behind video.</string>
+    <string name="btn_reset_delay">Reset</string>
+    <string name="setting_web_sniffer_title">Auto-Extract Web Streams</string>
+    <string name="setting_web_sniffer_desc">Automatically detects HLS, DASH, and MP4 video streams on web pages and plays them natively with ExoPlayer. Falls back to WebView if needed.</string>
     <string name="setting_auto_update_title">Automatic Update Check</string>
     <string name="setting_auto_update_desc">Checks GitHub Releases silently for newer versions when you open the app.</string>
     <string name="btn_check_updates">Check for Updates</string>

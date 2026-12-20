@@ -255,7 +255,7 @@
                             app:iconSize="18dp"
                             app:iconTint="@color/text_secondary" />
 
-                        <!-- 2x2 Utility Pills -->
+                        <!-- Utility Pills -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -284,40 +284,12 @@
                                 app:iconTint="@color/text_primary" />
 
                             <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnToggleCaptions"
-                                style="@style/Widget.Material3.Button.UnelevatedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="44dp"
-                                android:layout_marginStart="4dp"
-                                android:layout_weight="1"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:paddingHorizontal="10dp"
-                                android:text="@string/btn_captions_off"
-                                android:textColor="@color/text_secondary"
-                                android:textSize="12sp"
-                                app:backgroundTint="@color/bg_pill"
-                                app:cornerRadius="999dp"
-                                app:icon="@drawable/ic_subtitles"
-                                app:iconGravity="textStart"
-                                app:iconPadding="6dp"
-                                app:iconSize="17dp"
-                                app:iconTint="@color/text_secondary" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:orientation="horizontal">
-
-                            <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btnQuality"
                                 style="@style/Widget.Material3.Button.UnelevatedButton"
                                 android:layout_width="0dp"
                                 android:layout_height="44dp"
-                                android:layout_marginEnd="4dp"
-                                android:layout_weight="1"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1.35"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
                                 android:paddingHorizontal="10dp"
@@ -331,29 +303,28 @@
                                 app:iconPadding="6dp"
                                 app:iconSize="17dp"
                                 app:iconTint="@color/text_primary" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnReloadWeb"
-                                style="@style/Widget.Material3.Button.UnelevatedButton"
-                                android:layout_width="0dp"
-                                android:layout_height="44dp"
-                                android:layout_marginStart="4dp"
-                                android:layout_weight="1"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:paddingHorizontal="10dp"
-                                android:text="@string/btn_reload"
-                                android:textColor="@color/text_primary"
-                                android:textSize="12sp"
-                                android:visibility="gone"
-                                app:backgroundTint="@color/bg_pill"
-                                app:cornerRadius="999dp"
-                                app:icon="@drawable/ic_refresh"
-                                app:iconGravity="textStart"
-                                app:iconPadding="6dp"
-                                app:iconSize="17dp"
-                                app:iconTint="@color/text_primary" />
                         </LinearLayout>
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnReloadWeb"
+                            style="@style/Widget.Material3.Button.UnelevatedButton"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginTop="8dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:paddingHorizontal="10dp"
+                            android:text="@string/btn_reload"
+                            android:textColor="@color/text_primary"
+                            android:textSize="12sp"
+                            android:visibility="gone"
+                            app:backgroundTint="@color/bg_pill"
+                            app:cornerRadius="999dp"
+                            app:icon="@drawable/ic_refresh"
+                            app:iconGravity="textStart"
+                            app:iconPadding="6dp"
+                            app:iconSize="17dp"
+                            app:iconTint="@color/text_primary" />
 
                         <!-- Subtle Outlined Stop Pill -->
                         <com.google.android.material.button.MaterialButton
@@ -895,6 +866,169 @@
                             android:id="@+id/switchNotifPaste"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginVertical="14dp"
+                        android:background="@color/stroke_subtle" />
+
+                    <!-- Switch 4: Web Video Sniffer -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/setting_web_sniffer_title"
+                                android:textColor="@color/text_primary"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:lineSpacingMultiplier="1.25"
+                                android:text="@string/setting_web_sniffer_desc"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchWebSniffer"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Audio Delay / Sync Card -->
+                <LinearLayout
+                    android:id="@+id/audioDelayCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_obsidian_card"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/setting_audio_delay_title"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvAudioDelayValue"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_obsidian_badge"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="4dp"
+                            android:text="0 ms"
+                            android:textColor="@color/text_primary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:lineSpacingMultiplier="1.3"
+                        android:text="@string/setting_audio_delay_desc"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12sp" />
+
+                    <SeekBar
+                        android:id="@+id/seekAudioDelay"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:max="40"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:progress="20"
+                        android:progressDrawable="@drawable/seekbar_obsidian_progress"
+                        android:splitTrack="false"
+                        android:thumb="@drawable/seekbar_obsidian_thumb" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnAudioDelayMinus"
+                            style="@style/Widget.Material3.Button.UnelevatedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="8dp"
+                            android:text="−50 ms"
+                            android:textColor="@color/text_primary"
+                            android:textSize="12sp"
+                            app:backgroundTint="@color/bg_pill"
+                            app:cornerRadius="999dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnAudioDelayReset"
+                            style="@style/Widget.Material3.Button.UnelevatedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/btn_reset_delay"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp"
+                            app:backgroundTint="@color/bg_pill"
+                            app:cornerRadius="999dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnAudioDelayPlus"
+                            style="@style/Widget.Material3.Button.UnelevatedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="8dp"
+                            android:text="+50 ms"
+                            android:textColor="@color/text_primary"
+                            android:textSize="12sp"
+                            app:backgroundTint="@color/bg_pill"
+                            app:cornerRadius="999dp" />
                     </LinearLayout>
                 </LinearLayout>
 

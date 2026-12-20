@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.os.Bundle
 import android.os.SystemClock
+import android.util.Log
 import android.view.Display
 import android.view.MotionEvent
 import android.view.View
@@ -14,14 +15,18 @@ import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import com.autocast.player.BuildConfig
 import com.autocast.player.R
+import com.autocast.player.core.AppSettings
 import com.autocast.player.core.CarCastController
 import com.autocast.player.core.CastIntentHelper
+import com.autocast.player.core.WebStreamSniffer
 import com.autocast.player.databinding.PresentationCarBinding
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +50,14 @@ class CarPresentation(
 
     private var carWebView: CarWebView? = null
     private var lastLoadedRequestId: Long = -1L
-    private var userToggledCaptionsRequestId: Long = -1L
+    @Volatile
+    private var activeWebRequestId: Long = -1L
+    @Volatile
+    private var activeWebPageUrl: String = ""
+    @Volatile
+    private var activeWebUserAgent: String = MOBILE_UA
+    @Volatile
+    private var sniffedForRequestId: Long = -1L
     private var pendingStartSec: Double = 0.0
 
     private var customView: View? = null
@@ -54,6 +66,8 @@ class CarPresentation(
     private var unmuteJob: Job? = null
     private var loadingTimeoutJob: Job? = null
     private var isLoadingVisible: Boolean = false
+    private var hasRenderedFrameForCurrentVideo: Boolean = false
+    private var lastVideoKey: String = ""
     private var playerListenerAttached: Boolean = false
 
     private val blackPosterBitmap: Bitmap by lazy {
@@ -67,6 +81,7 @@ class CarPresentation(
             if (CarCastController.state.value.mode != CarCastController.CastMode.VIDEO) return
             when (playbackState) {
                 Player.STATE_BUFFERING -> {
+                    if (hasRenderedFrameForCurrentVideo) return
                     val state = CarCastController.state.value
                     showLoadingOverlay(
                         title = state.mediaTitle.ifBlank {
@@ -84,12 +99,18 @@ class CarPresentation(
                         timeoutMs = 10_000L
                     )
                 }
-                Player.STATE_READY, Player.STATE_ENDED -> hideLoadingOverlay(animate = true)
+                Player.STATE_READY, Player.STATE_ENDED -> {
+                    if (playbackState == Player.STATE_READY) {
+                        hasRenderedFrameForCurrentVideo = true
+                    }
+                    hideLoadingOverlay(animate = true)
+                }
                 Player.STATE_IDLE -> Unit
             }
         }
 
         override fun onRenderedFirstFrame() {
+            hasRenderedFrameForCurrentVideo = true
             hideLoadingOverlay(animate = true)
         }
 
@@ -147,12 +168,22 @@ class CarPresentation(
         binding.fullscreenContainer.visibility = View.GONE
         binding.standbyContainer.visibility = View.VISIBLE
         lastLoadedRequestId = -1L
+        activeWebRequestId = -1L
+        activeWebPageUrl = ""
+        sniffedForRequestId = -1L
+        hasRenderedFrameForCurrentVideo = false
+        lastVideoKey = ""
     }
 
     private fun showVideo(state: CarCastController.CastState) {
         stopProgressPoller()
         hideWebError()
         destroyCarWebView()
+        val videoKey = "${state.activeChannelId.orEmpty()}|${state.webUrl}|${state.isLiveStream}"
+        if (videoKey != lastVideoKey) {
+            lastVideoKey = videoKey
+            hasRenderedFrameForCurrentVideo = false
+        }
         binding.webViewContainer.visibility = View.GONE
         binding.fullscreenContainer.visibility = View.GONE
         binding.standbyContainer.visibility = View.GONE
@@ -164,23 +195,28 @@ class CarPresentation(
         attachPlayerListener()
         when (player.playbackState) {
             Player.STATE_BUFFERING, Player.STATE_IDLE -> {
-                showLoadingOverlay(
-                    title = state.mediaTitle.ifBlank {
-                        if (state.isLiveStream) {
-                            context.getString(R.string.car_loading_live_tv)
+                if (!hasRenderedFrameForCurrentVideo) {
+                    showLoadingOverlay(
+                        title = state.mediaTitle.ifBlank {
+                            if (state.isLiveStream) {
+                                context.getString(R.string.car_loading_live_tv)
+                            } else {
+                                context.getString(R.string.car_loading_title)
+                            }
+                        },
+                        subtitle = if (state.isLiveStream) {
+                            context.getString(R.string.car_loading_live_subtitle)
                         } else {
-                            context.getString(R.string.car_loading_title)
-                        }
-                    },
-                    subtitle = if (state.isLiveStream) {
-                        context.getString(R.string.car_loading_live_subtitle)
-                    } else {
-                        context.getString(R.string.car_loading_video_subtitle)
-                    },
-                    timeoutMs = 10_000L
-                )
+                            context.getString(R.string.car_loading_video_subtitle)
+                        },
+                        timeoutMs = 10_000L
+                    )
+                }
             }
-            Player.STATE_READY -> hideLoadingOverlay(animate = true)
+            Player.STATE_READY -> {
+                hasRenderedFrameForCurrentVideo = true
+                hideLoadingOverlay(animate = true)
+            }
             Player.STATE_ENDED -> hideLoadingOverlay(animate = false)
         }
         lastLoadedRequestId = -1L
@@ -188,29 +224,34 @@ class CarPresentation(
 
     private fun showWeb(state: CarCastController.CastState) {
         detachPlayerListener()
+        hasRenderedFrameForCurrentVideo = false
+        lastVideoKey = ""
         binding.carPlayerView.player = null
         binding.carPlayerView.visibility = View.GONE
         binding.standbyContainer.visibility = View.GONE
         binding.webViewContainer.visibility = View.VISIBLE
 
-        if (carWebView == null) {
-            carWebView = createCarWebView().also { wv ->
+        val needsNewLoad = lastLoadedRequestId != state.webRequestId && state.webUrl.isNotBlank()
+        if (needsNewLoad) {
+            stopProgressPoller()
+            destroyCarWebView()
+            val wv = createCarWebView().also { created ->
+                carWebView = created
                 binding.webViewContainer.addView(
-                    wv,
+                    created,
                     ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
                 )
             }
-            lastLoadedRequestId = -1L
-        }
-
-        val wv = carWebView ?: return
-        if (lastLoadedRequestId != state.webRequestId && state.webUrl.isNotBlank()) {
             lastLoadedRequestId = state.webRequestId
+            activeWebRequestId = state.webRequestId
+            activeWebPageUrl = state.webUrl
+            sniffedForRequestId = -1L
             pendingStartSec = state.webStartSec
             val targetUa = if (CastIntentHelper.isYouTubeUrl(state.webUrl)) MOBILE_UA else DESKTOP_UA
+            activeWebUserAgent = targetUa
             if (wv.settings.userAgentString != targetUa) {
                 wv.settings.userAgentString = targetUa
             }
@@ -227,15 +268,32 @@ class CarPresentation(
             )
             hideWebError()
             wv.loadUrl(state.webUrl)
+        } else if (carWebView == null) {
+            carWebView = createCarWebView().also { created ->
+                binding.webViewContainer.addView(
+                    created,
+                    ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
+            }
+            lastLoadedRequestId = -1L
         }
         startProgressPoller()
     }
 
     private fun showLoadingOverlay(title: String, subtitle: String, timeoutMs: Long = 9000L) {
         if (!::binding.isInitialized) return
+        val resolvedTitle = title.ifBlank { context.getString(R.string.car_loading_title) }
+        if (isLoadingVisible && binding.loadingOverlay.visibility == View.VISIBLE) {
+            binding.loadingTitle.text = resolvedTitle
+            binding.loadingSubtitle.text = subtitle
+            return
+        }
         loadingTimeoutJob?.cancel()
         binding.loadingOverlay.animate().cancel()
-        binding.loadingTitle.text = title.ifBlank { context.getString(R.string.car_loading_title) }
+        binding.loadingTitle.text = resolvedTitle
         binding.loadingSubtitle.text = subtitle
         binding.loadingOverlay.alpha = 1f
         binding.loadingOverlay.visibility = View.VISIBLE
@@ -318,6 +376,63 @@ class CarPresentation(
             }
 
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): WebResourceResponse? {
+                    if (request != null &&
+                        !request.isForMainFrame &&
+                        AppSettings.settings.value.webVideoSnifferEnabled &&
+                        !CarCastController.state.value.snifferDisabled &&
+                        CarCastController.state.value.mode == CarCastController.CastMode.WEB &&
+                        activeWebRequestId != -1L &&
+                        sniffedForRequestId != activeWebRequestId
+                    ) {
+                        val streamUrl = request.url?.toString().orEmpty()
+                        val pageUrl = activeWebPageUrl
+                        val mimeType = WebStreamSniffer.detectMimeType(streamUrl, pageUrl)
+                        if (mimeType != null) {
+                            sniffedForRequestId = activeWebRequestId
+                            val cookie = runCatching {
+                                CookieManager.getInstance().getCookie(streamUrl)
+                                    ?: CookieManager.getInstance().getCookie(pageUrl)
+                            }.getOrNull()
+                            val headers = WebStreamSniffer.buildHeaders(
+                                requestHeaders = request.requestHeaders,
+                                streamUrl = streamUrl,
+                                pageUrl = pageUrl,
+                                fallbackUserAgent = activeWebUserAgent,
+                                cookie = cookie
+                            )
+                            val pageTitle = CarCastController.state.value.mediaTitle
+                            Log.i("CarPresentation", "Sniffed stream ($mimeType): $streamUrl")
+                            scope.launch {
+                                CarCastController.playSniffedStream(
+                                    WebStreamSniffer.SniffedStream(
+                                        streamUrl = streamUrl,
+                                        pageUrl = pageUrl,
+                                        pageTitle = pageTitle,
+                                        headers = headers,
+                                        mimeType = mimeType
+                                    )
+                                )
+                            }
+                        } else if (BuildConfig.DEBUG) {
+                            val lower = streamUrl.lowercase(Locale.US)
+                            if (lower.contains("m3u8") ||
+                                lower.contains(".mpd") ||
+                                lower.contains(".mp4") ||
+                                lower.contains("chunklist") ||
+                                lower.contains("manifest") ||
+                                lower.contains("/hls")
+                            ) {
+                                Log.d("CarPresentation", "Skipped media-like URL: $streamUrl")
+                            }
+                        }
+                    }
+                    return super.shouldInterceptRequest(view, request)
+                }
+
                 override fun shouldOverrideUrlLoading(
                     view: WebView?,
                     request: WebResourceRequest?
@@ -460,6 +575,24 @@ class CarPresentation(
                             }
                         }
                     }
+                    var videos = document.querySelectorAll('video');
+                    var anyPlaying = false;
+                    for (var k = 0; k < videos.length; k++) {
+                        if (!videos[k].paused && videos[k].readyState >= 2) { anyPlaying = true; break; }
+                    }
+                    if (!anyPlaying) {
+                        var playBtns = document.querySelectorAll('.vjs-big-play-button, .jw-icon-display, .plyr__control--overlaid, .clappr-play-button, button[aria-label="Play"]');
+                        for (var b = 0; b < playBtns.length; b++) {
+                            try {
+                                var pBtn = playBtns[b];
+                                var br = pBtn.getBoundingClientRect();
+                                if (br.width > 0 && br.height > 0) {
+                                    pBtn.click();
+                                    break;
+                                }
+                            } catch (e) {}
+                        }
+                    }
                     if (++attempts < 16) {
                         setTimeout(tryUnmuteAndPlay, 500);
                     }
@@ -468,7 +601,6 @@ class CarPresentation(
             })();
         """.trimIndent()
         view.evaluateJavascript(js, null)
-        disableCaptionsIfDefault(view)
 
         unmuteJob?.cancel()
         unmuteJob = scope.launch {
@@ -476,42 +608,12 @@ class CarPresentation(
                 delay(waitMs)
                 if (carWebView !== view) return@launch
                 applyCinemaMode(view)
-                disableCaptionsIfDefault(view)
                 if (CastIntentHelper.isYouTubeUrl(CarCastController.state.value.webUrl)) {
                     applyPreferredQuality(view, CarCastController.state.value.preferredQuality)
                 }
                 probeAndTapUnmute(view)
             }
         }
-    }
-
-    private fun disableCaptionsIfDefault(wv: WebView) {
-        if (userToggledCaptionsRequestId == lastLoadedRequestId) return
-        val js = """
-            (function() {
-                try {
-                    var player = document.getElementById('movie_player');
-                    if (player && typeof player.setOption === 'function') {
-                        player.setOption('captions', 'track', {});
-                        if (typeof player.unloadModule === 'function') {
-                            player.unloadModule('captions');
-                        }
-                    }
-                    var ccBtns = document.querySelectorAll('.ytp-subtitles-button[aria-pressed="true"], .ytm-closed-captioning-button[aria-pressed="true"]');
-                    for (var i = 0; i < ccBtns.length; i++) {
-                        try { ccBtns[i].click(); } catch (e) {}
-                    }
-                    var v = document.querySelector('video.autocast-primary-video') || document.querySelector('video');
-                    if (v && v.textTracks) {
-                        for (var j = 0; j < v.textTracks.length; j++) {
-                            v.textTracks[j].mode = 'disabled';
-                        }
-                    }
-                } catch (e) {}
-            })();
-        """.trimIndent()
-        wv.evaluateJavascript(js, null)
-        CarCastController.updateWebCaptions(false)
     }
 
     private fun applyCinemaMode(wv: WebView) {
@@ -564,38 +666,42 @@ class CarPresentation(
                         var bestScore = -1;
                         for (var i = 0; i < videos.length; i++) {
                             var v = videos[i];
-                            var hasSrc = !!(v.currentSrc || v.src || v.querySelector('source'));
                             var r = v.getBoundingClientRect();
                             var area = Math.max(0, r.width * r.height);
-                            var score = 0;
-                            if (!v.paused && v.readyState >= 2) score += 10000000;
-                            if (v.readyState >= 2) score += 5000000;
-                            if (v.videoWidth > 0) score += 2000000;
-                            if (hasSrc) score += 1000000;
-                            score += area;
-                            if (score > bestScore && (hasSrc || v.videoWidth > 0 || area >= 10000)) {
-                                bestScore = score;
-                                best = v;
+                            if (v.videoWidth > 0 && v.readyState >= 2) {
+                                var score = 1000000 + area;
+                                if (!v.paused) score += 10000000;
+                                if (score > bestScore) {
+                                    bestScore = score;
+                                    best = v;
+                                }
                             }
                         }
 
                         if (!best) {
                             var iframes = document.querySelectorAll('iframe');
-                            var embedRe = /youtube|youtu\.be|vimeo|dailymotion|twitch|streamable|player|embed/i;
+                            var embedRe = /youtube|youtu\.be|vimeo|dailymotion|twitch|kick|streamable|player|embed|live|stream|channel|hls|video|watch/i;
+                            var adIframeRe = /doubleclick|googlesyndication|googleadservices|adnxs|taboola|outbrain|recaptcha|hcaptcha|turnstile|chat|comment|disqus|facebook\.com\/plugins|twitter\.com\/widgets|banner|pop/i;
                             var bestArea = 0;
                             for (var j = 0; j < iframes.length; j++) {
                                 var f = iframes[j];
                                 var fSrc = (f.src || f.getAttribute('data-src') || '');
+                                if (!/^https?:\/\//i.test(fSrc)) continue;
+                                if (adIframeRe.test(fSrc)) continue;
                                 var fr = f.getBoundingClientRect();
                                 var fArea = Math.max(0, fr.width * fr.height);
-                                if ((embedRe.test(fSrc) || fArea >= 30000) && fArea > bestArea) {
+                                if (fArea >= 20000 && embedRe.test(fSrc) && fArea > bestArea) {
                                     bestArea = fArea;
                                     best = f;
                                 }
                             }
                         }
 
-                        if (!best) return false;
+                        if (!best) {
+                            root.classList.remove('autocast-has-video');
+                            body.classList.remove('autocast-has-video');
+                            return false;
+                        }
 
                         var prevPrimary = document.querySelectorAll('.autocast-primary-video');
                         for (var p = 0; p < prevPrimary.length; p++) {
@@ -879,98 +985,6 @@ class CarPresentation(
                     null
                 )
             }
-            CarCastController.WebCommand.ToggleCaptions -> {
-                userToggledCaptionsRequestId = lastLoadedRequestId
-                wv.evaluateJavascript(
-                    """
-                    (function() {
-                        var player = document.getElementById('movie_player');
-                        if (player && typeof player.getOption === 'function' && typeof player.setOption === 'function') {
-                            try {
-                                var current = player.getOption('captions', 'track');
-                                var isOn = !!(current && current.languageCode);
-                                if (isOn) {
-                                    player.setOption('captions', 'track', {});
-                                    if (typeof player.unloadModule === 'function') {
-                                        player.unloadModule('captions');
-                                    }
-                                    return JSON.stringify({ captions: false });
-                                } else {
-                                    if (typeof player.loadModule === 'function') {
-                                        player.loadModule('captions');
-                                    }
-                                    var list = player.getOption('captions', 'tracklist') || [];
-                                    var chosen = null;
-                                    for (var i = 0; i < list.length; i++) {
-                                        if ((list[i].languageCode || '').toLowerCase().indexOf('tr') === 0) {
-                                            chosen = list[i];
-                                            break;
-                                        }
-                                    }
-                                    if (!chosen) {
-                                        for (var j = 0; j < list.length; j++) {
-                                            if ((list[j].languageCode || '').toLowerCase().indexOf('en') === 0) {
-                                                chosen = list[j];
-                                                break;
-                                            }
-                                        }
-                                    }
-                                    if (!chosen && list.length > 0) chosen = list[0];
-                                    if (chosen) {
-                                        player.setOption('captions', 'track', chosen);
-                                        return JSON.stringify({ captions: true });
-                                    }
-                                }
-                            } catch (e) {}
-                        }
-
-                        var ccBtn = document.querySelector('button.ytp-subtitles-button, button.ytm-closed-captioning-button, button[aria-label*="Altyazı" i], button[aria-label*="Subtitles" i], button[aria-label*="Captions" i]');
-                        if (ccBtn) {
-                            try { ccBtn.click(); } catch (e) {}
-                            var pressed = ccBtn.getAttribute('aria-pressed') === 'true';
-                            return JSON.stringify({ captions: pressed });
-                        }
-
-                        var v = document.querySelector('video');
-                        if (v && v.textTracks && v.textTracks.length > 0) {
-                            var anyShowing = false;
-                            for (var k = 0; k < v.textTracks.length; k++) {
-                                if (v.textTracks[k].mode === 'showing') {
-                                    anyShowing = true;
-                                    break;
-                                }
-                            }
-                            if (anyShowing) {
-                                for (var m = 0; m < v.textTracks.length; m++) {
-                                    v.textTracks[m].mode = 'disabled';
-                                }
-                                return JSON.stringify({ captions: false });
-                            } else {
-                                var trTrack = null;
-                                for (var n = 0; n < v.textTracks.length; n++) {
-                                    if ((v.textTracks[n].language || '').toLowerCase().indexOf('tr') === 0) {
-                                        trTrack = v.textTracks[n];
-                                        break;
-                                    }
-                                }
-                                (trTrack || v.textTracks[0]).mode = 'showing';
-                                return JSON.stringify({ captions: true });
-                            }
-                        }
-
-                        return JSON.stringify({ captions: false });
-                    })();
-                    """.trimIndent()
-                ) { raw ->
-                    if (raw.isNullOrBlank() || raw == "null") return@evaluateJavascript
-                    try {
-                        val unquoted = JSONObject("{\"v\":$raw}").getString("v")
-                        val json = JSONObject(unquoted)
-                        CarCastController.updateWebCaptions(json.optBoolean("captions", false))
-                    } catch (_: Exception) {
-                    }
-                }
-            }
             CarCastController.WebCommand.ApplyQuality -> {
                 applyPreferredQuality(wv, CarCastController.state.value.preferredQuality)
             }
@@ -1043,23 +1057,8 @@ class CarPresentation(
                             window.__autocastIsolateMedia();
                         }
                         var v = document.querySelector('video.autocast-primary-video') || document.querySelector('video');
-                        var captionsOn = false;
                         var canSkipAd = false;
                         try {
-                            var player = document.getElementById('movie_player');
-                            if (player && typeof player.getOption === 'function') {
-                                var track = player.getOption('captions', 'track');
-                                captionsOn = !!(track && track.languageCode);
-                            }
-                            if (!captionsOn) {
-                                var ccBtn = document.querySelector('button.ytp-subtitles-button, button.ytm-closed-captioning-button');
-                                if (ccBtn && ccBtn.getAttribute('aria-pressed') === 'true') captionsOn = true;
-                            }
-                            if (!captionsOn && v && v.textTracks) {
-                                for (var i = 0; i < v.textTracks.length; i++) {
-                                    if (v.textTracks[i].mode === 'showing') { captionsOn = true; break; }
-                                }
-                            }
                             var skipSel = '.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern, button[class*="skip-ad" i], button[class*="ad-skip" i], button[aria-label*="Atla" i], button[aria-label*="Skip" i]';
                             var skipBtns = document.querySelectorAll(skipSel);
                             for (var s = 0; s < skipBtns.length; s++) {
@@ -1080,7 +1079,6 @@ class CarPresentation(
                             duration: v && isFinite(v.duration) && v.duration > 0 ? v.duration : 0,
                             playing: v ? !v.paused : false,
                             muted: v ? !!v.muted : false,
-                            captions: captionsOn,
                             canSkipAd: canSkipAd,
                             videoReady: !!(v && v.readyState >= 2 && v.videoWidth > 0 && (!v.paused || v.currentTime > 0))
                         });
@@ -1104,10 +1102,9 @@ class CarPresentation(
             val duration = json.optDouble("duration", 0.0)
             val playing = json.optBoolean("playing", false)
             val muted = json.optBoolean("muted", false)
-            val captions = json.optBoolean("captions", false)
             val canSkipAd = json.optBoolean("canSkipAd", false)
             val videoReady = json.optBoolean("videoReady", false)
-            CarCastController.updateWebProgress(url, title, time, duration, playing, muted, captions, canSkipAd)
+            CarCastController.updateWebProgress(url, title, time, duration, playing, muted, canSkipAd)
             if (videoReady) {
                 hideWebError()
             }
@@ -1127,6 +1124,9 @@ class CarPresentation(
     }
 
     private fun destroyCarWebView() {
+        activeWebRequestId = -1L
+        activeWebPageUrl = ""
+        sniffedForRequestId = -1L
         exitCustomFullscreen()
         carWebView?.let { wv ->
             wv.stopLoading()
