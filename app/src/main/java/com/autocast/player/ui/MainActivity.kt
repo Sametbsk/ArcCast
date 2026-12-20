@@ -412,6 +412,20 @@ class MainActivity : AppCompatActivity() {
             SpotlightTourView.TourStep(
                 title = getString(R.string.tour_5_title),
                 body = getString(R.string.tour_5_body),
+                targetProvider = { binding.audioDelayCard },
+                onBeforeShow = {
+                    selectBottomTab(BottomTab.SETTINGS)
+                    binding.settingsPage.post {
+                        val targetY = (binding.audioDelayCard.top - (24 * resources.displayMetrics.density).toInt())
+                            .coerceAtLeast(0)
+                        binding.settingsPage.scrollTo(0, targetY)
+                    }
+                },
+                cornerRadiusDp = 22f
+            ),
+            SpotlightTourView.TourStep(
+                title = getString(R.string.tour_6_title),
+                body = getString(R.string.tour_6_body),
                 targetProvider = { binding.batteryCard },
                 onBeforeShow = {
                     selectBottomTab(BottomTab.SETTINGS)

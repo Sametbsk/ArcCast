@@ -118,6 +118,7 @@ object CarCastController {
     private var activeExtractionJob: Job? = null
     private var activeYouTubeMedia: YouTubeStreamExtractor.ExtractedYouTubeMedia? = null
     private var activeYouTubeTier: Int = 0
+    private var activeLivePlatformStream: LivePlatformExtractor.ExtractedLiveStream? = null
     private var activeSniffedStream: WebStreamSniffer.SniffedStream? = null
     @Volatile
     private var audioDelayMs: Int = 0
@@ -288,6 +289,26 @@ object CarCastController {
                             )
                             return
                         }
+                        val liveStream = activeLivePlatformStream
+                        if (current.mode == CastMode.VIDEO && liveStream != null) {
+                            val resumeSec = if (liveStream.isLive) {
+                                0.0
+                            } else {
+                                (exoPlayer.currentPosition.coerceAtLeast(0L)) / 1000.0
+                            }
+                            Log.w(
+                                TAG,
+                                "Native ${liveStream.platform} playback failed (${error.errorCodeName}); falling back to WebView"
+                            )
+                            activeLivePlatformStream = null
+                            castWebDirect(
+                                url = liveStream.originalUrl,
+                                startSec = resumeSec,
+                                initialTitle = liveStream.title,
+                                disableSniffer = true
+                            )
+                            return
+                        }
                         val ytMedia = activeYouTubeMedia
                         if (current.mode == CastMode.VIDEO && ytMedia != null) {
                             val fallbackUrl = ytMedia.originalUrl
@@ -411,6 +432,7 @@ object CarCastController {
             activeExtractionJob = null
             activeYouTubeMedia = null
             activeYouTubeTier = 0
+            activeLivePlatformStream = null
             activeSniffedStream = null
             _state.update {
                 it.copy(
@@ -448,6 +470,7 @@ object CarCastController {
             activeExtractionJob = null
             activeYouTubeMedia = null
             activeYouTubeTier = 0
+            activeLivePlatformStream = null
             activeSniffedStream = null
             _state.update {
                 it.copy(
@@ -494,7 +517,9 @@ object CarCastController {
     fun castWeb(url: String, startSec: Double, initialTitle: String? = null) {
         val ctx = appContext ?: return
         runOnMain {
-            if (!CastIntentHelper.isYouTubeUrl(url)) {
+            val isYouTube = CastIntentHelper.isYouTubeUrl(url)
+            val isLivePlatform = !isYouTube && LivePlatformExtractor.isSupportedUrl(url)
+            if (!isYouTube && !isLivePlatform) {
                 castWebDirect(url, startSec, initialTitle)
                 return@runOnMain
             }
@@ -503,6 +528,7 @@ object CarCastController {
             activeExtractionJob?.cancel()
             activeYouTubeMedia = null
             activeYouTubeTier = 0
+            activeLivePlatformStream = null
             activeSniffedStream = null
             playerInstance?.let { p ->
                 p.pause()
@@ -518,7 +544,7 @@ object CarCastController {
                     isPlaying = true,
                     isMuted = false,
                     canSkipAd = false,
-                    isLiveStream = false,
+                    isLiveStream = isLivePlatform,
                     activeChannelId = null,
                     activeVideoHeight = 0,
                     positionMs = (startSec * 1000.0).toLong().coerceAtLeast(0L),
@@ -527,6 +553,22 @@ object CarCastController {
             }
             PlaybackForegroundService.start(ctx)
             notifyStatusChanged()
+
+            if (isLivePlatform) {
+                activeExtractionJob = controllerScope.launch {
+                    val extracted = LivePlatformExtractor.extract(url)
+                    if (!isActive || _state.value.mode != CastMode.VIDEO || _state.value.webUrl != url) {
+                        return@launch
+                    }
+                    if (extracted != null) {
+                        playExtractedLivePlatform(extracted, startSec)
+                    } else {
+                        Log.w(TAG, "Falling back to WebView + Sniffer for $url")
+                        castWebDirect(url, startSec, initialTitle, disableSniffer = false)
+                    }
+                }
+                return@runOnMain
+            }
 
             activeExtractionJob = controllerScope.launch {
                 val extracted = YouTubeStreamExtractor.extract(url)
@@ -574,6 +616,7 @@ object CarCastController {
             activeExtractionJob = null
             activeYouTubeMedia = null
             activeYouTubeTier = 0
+            activeLivePlatformStream = null
             activeSniffedStream = null
             playerInstance?.let { p ->
                 p.pause()
@@ -613,6 +656,7 @@ object CarCastController {
             activeExtractionJob?.cancel()
             activeExtractionJob = null
             activeYouTubeMedia = null
+            activeLivePlatformStream = null
             activeSniffedStream = stream
 
             val userAgent = stream.headers.entries
@@ -666,6 +710,67 @@ object CarCastController {
             }
             notifyStatusChanged()
         }
+    }
+
+    @OptIn(UnstableApi::class)
+    private fun playExtractedLivePlatform(
+        stream: LivePlatformExtractor.ExtractedLiveStream,
+        startSec: Double
+    ) {
+        activeLivePlatformStream = stream
+
+        val userAgent = stream.headers.entries
+            .firstOrNull { it.key.equals("User-Agent", ignoreCase = true) }
+            ?.value
+        val otherHeaders = stream.headers
+            .filterKeys { !it.equals("User-Agent", ignoreCase = true) }
+
+        val httpFactory = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .apply {
+                if (!userAgent.isNullOrBlank()) {
+                    setUserAgent(userAgent)
+                }
+                if (otherHeaders.isNotEmpty()) {
+                    setDefaultRequestProperties(otherHeaders)
+                }
+            }
+
+        val mediaItem = MediaItem.Builder()
+            .setUri(Uri.parse(stream.streamUrl))
+            .setMimeType(stream.mimeType)
+            .build()
+
+        val mediaSource = DefaultMediaSourceFactory(httpFactory)
+            .createMediaSource(mediaItem)
+
+        val p = exoPlayer
+        p.volume = if (_state.value.isMuted) 0f else 1f
+        applyExoQualityConstraints(p, _state.value.preferredQuality)
+        p.stop()
+        p.setMediaSource(mediaSource)
+        if (!stream.isLive && startSec > 0.0) {
+            p.seekTo((startSec * 1000.0).toLong())
+        }
+        p.prepare()
+        p.play()
+
+        _state.update {
+            it.copy(
+                mode = CastMode.VIDEO,
+                webUrl = stream.originalUrl,
+                mediaTitle = cleanWebTitle(stream.title) ?: stream.title.ifBlank { it.mediaTitle },
+                isPlaying = true,
+                canSkipAd = false,
+                isLiveStream = stream.isLive,
+                snifferDisabled = false,
+                activeChannelId = null,
+                activeVideoHeight = 0,
+                positionMs = if (stream.isLive) 0L else (startSec * 1000.0).toLong().coerceAtLeast(0L),
+                durationMs = 0L
+            )
+        }
+        notifyStatusChanged()
     }
 
     @OptIn(UnstableApi::class)
@@ -878,6 +983,12 @@ object CarCastController {
                     val sniffed = activeSniffedStream
                     if (sniffed != null) {
                         castWeb(sniffed.pageUrl, 0.0, sniffed.pageTitle)
+                        return@runOnMain
+                    }
+                    val live = activeLivePlatformStream
+                    if (live != null) {
+                        val resumeSec = if (live.isLive) 0.0 else (exoPlayer.currentPosition.coerceAtLeast(0L)) / 1000.0
+                        castWeb(live.originalUrl, resumeSec, live.title)
                         return@runOnMain
                     }
                     val url = activeYouTubeMedia?.originalUrl ?: current.webUrl
@@ -1112,6 +1223,7 @@ object CarCastController {
             activeExtractionJob = null
             activeYouTubeMedia = null
             activeYouTubeTier = 0
+            activeLivePlatformStream = null
             activeSniffedStream = null
             playerInstance?.let { p ->
                 p.pause()
@@ -1191,6 +1303,7 @@ object CarCastController {
         "facebook",
         "reddit",
         "twitch",
+        "kick",
         "vimeo",
         "dailymotion"
     )

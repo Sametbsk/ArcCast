@@ -169,6 +169,16 @@ object CastIntentHelper {
             url.contains("youtu.be", ignoreCase = true)
     }
 
+    fun isTwitchUrl(url: String): Boolean {
+        val host = runCatching { Uri.parse(url).host.orEmpty().lowercase(Locale.US) }.getOrDefault("")
+        return host == "twitch.tv" || host.endsWith(".twitch.tv")
+    }
+
+    fun isKickUrl(url: String): Boolean {
+        val host = runCatching { Uri.parse(url).host.orEmpty().lowercase(Locale.US) }.getOrDefault("")
+        return host == "kick.com" || host.endsWith(".kick.com")
+    }
+
     fun detectSourceLabel(url: String): String {
         val rawHost = runCatching { Uri.parse(url).host.orEmpty().lowercase(Locale.US) }.getOrDefault("")
         val host = rawHost.removePrefix("www.").removePrefix("m.").removePrefix("mobile.")

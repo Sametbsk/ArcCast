@@ -28,7 +28,9 @@ import com.autocast.player.core.CarCastController
 import com.autocast.player.core.CastIntentHelper
 import com.autocast.player.core.WebStreamSniffer
 import com.autocast.player.databinding.PresentationCarBinding
+import java.util.Collections
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,6 +60,8 @@ class CarPresentation(
     private var activeWebUserAgent: String = MOBILE_UA
     @Volatile
     private var sniffedForRequestId: Long = -1L
+    private val probedUrlsForRequest = Collections.synchronizedSet(HashSet<String>())
+    private val probedCountForRequest = AtomicInteger(0)
     private var endedReportedRequestId: Long = -1L
     private var pendingStartSec: Double = 0.0
 
@@ -172,6 +176,8 @@ class CarPresentation(
         activeWebRequestId = -1L
         activeWebPageUrl = ""
         sniffedForRequestId = -1L
+        probedUrlsForRequest.clear()
+        probedCountForRequest.set(0)
         endedReportedRequestId = -1L
         hasRenderedFrameForCurrentVideo = false
         lastVideoKey = ""
@@ -251,6 +257,8 @@ class CarPresentation(
             activeWebRequestId = state.webRequestId
             activeWebPageUrl = state.webUrl
             sniffedForRequestId = -1L
+            probedUrlsForRequest.clear()
+            probedCountForRequest.set(0)
             endedReportedRequestId = -1L
             pendingStartSec = state.webStartSec
             val targetUa = if (CastIntentHelper.isYouTubeUrl(state.webUrl)) MOBILE_UA else DESKTOP_UA
@@ -393,9 +401,10 @@ class CarPresentation(
                     ) {
                         val streamUrl = request.url?.toString().orEmpty()
                         val pageUrl = activeWebPageUrl
+                        val capturedRequestId = activeWebRequestId
                         val mimeType = WebStreamSniffer.detectMimeType(streamUrl, pageUrl)
                         if (mimeType != null) {
-                            sniffedForRequestId = activeWebRequestId
+                            sniffedForRequestId = capturedRequestId
                             val cookie = runCatching {
                                 CookieManager.getInstance().getCookie(streamUrl)
                                     ?: CookieManager.getInstance().getCookie(pageUrl)
@@ -419,6 +428,41 @@ class CarPresentation(
                                         mimeType = mimeType
                                     )
                                 )
+                            }
+                        } else if (WebStreamSniffer.isProbeCandidate(streamUrl, pageUrl, request.requestHeaders) &&
+                            probedUrlsForRequest.add(streamUrl) &&
+                            probedCountForRequest.incrementAndGet() <= MAX_SNIFFER_PROBES_PER_PAGE
+                        ) {
+                            val cookie = runCatching {
+                                CookieManager.getInstance().getCookie(streamUrl)
+                                    ?: CookieManager.getInstance().getCookie(pageUrl)
+                            }.getOrNull()
+                            val headers = WebStreamSniffer.buildHeaders(
+                                requestHeaders = request.requestHeaders,
+                                streamUrl = streamUrl,
+                                pageUrl = pageUrl,
+                                fallbackUserAgent = activeWebUserAgent,
+                                cookie = cookie
+                            )
+                            scope.launch {
+                                val probedMime = WebStreamSniffer.probeManifestMimeType(streamUrl, headers)
+                                if (probedMime != null &&
+                                    activeWebRequestId == capturedRequestId &&
+                                    sniffedForRequestId != capturedRequestId
+                                ) {
+                                    sniffedForRequestId = capturedRequestId
+                                    val pageTitle = CarCastController.state.value.mediaTitle
+                                    Log.i("CarPresentation", "Probed stream ($probedMime): $streamUrl")
+                                    CarCastController.playSniffedStream(
+                                        WebStreamSniffer.SniffedStream(
+                                            streamUrl = streamUrl,
+                                            pageUrl = pageUrl,
+                                            pageTitle = pageTitle,
+                                            headers = headers,
+                                            mimeType = probedMime
+                                        )
+                                    )
+                                }
                             }
                         } else if (BuildConfig.DEBUG) {
                             val lower = streamUrl.lowercase(Locale.US)
@@ -1172,6 +1216,7 @@ class CarPresentation(
     }
 
     companion object {
+        private const val MAX_SNIFFER_PROBES_PER_PAGE = 8
         const val MOBILE_UA =
             "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
         const val DESKTOP_UA =
