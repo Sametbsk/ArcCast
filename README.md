@@ -29,8 +29,7 @@ ArcCast renders directly onto Android Auto's car display using a private `Virtua
 
 ## Download & Install
 
-1. Download the latest APK from [GitHub Releases](https://github.com/Sametbsk/ArcCast/releases/latest) (Android 10+).
-2. Install the APK on your phone and connect to Android Auto.
+Android Auto restricts apps built with the Car App Library unless Android recognizes them as installed from Google Play. A standard sideload often will not appear on the car display even with *Unknown sources* enabled.
 
 ### Recommended: Install via UnknownAuto (No Root / No PC)
 
@@ -42,7 +41,7 @@ ArcCast renders directly onto Android Auto's car display using a private `Virtua
 4. Open **UnknownAuto**, tap **Load APK or XAPK…**, select the ArcCast APK, and tap **Install**.
 5. Confirm the system install prompt and verify that UnknownAuto shows **✔ Android Auto will accept it**.
 
-> **Note on Updating:** If you installed ArcCast with UnknownAuto, installing updates through the standard Android package installer (including the in-app updater) resets the Google Play attribution and may hide ArcCast from Android Auto. To update safely, download the new APK from [GitHub Releases](https://github.com/Sametbsk/ArcCast/releases/latest) and install it over the existing app using **UnknownAuto** (your settings and data are preserved).
+> **Updating:** When **UnknownAuto** is installed on your phone, ArcCast's in-app updater automatically hands off downloaded update APKs directly to UnknownAuto so Google Play attribution is preserved across updates.
 
 <details>
 <summary><strong>If ArcCast still does not appear in Android Auto (Enable Unknown sources)</strong></summary>
@@ -60,7 +59,7 @@ ArcCast renders directly onto Android Auto's car display using a private `Virtua
 - **Silent Share:** Keep using your current app while the shared video opens on the car display in the background.
 - **One-Tap Clipboard Casting:** Send copied links via the Quick Settings tile or the active playback notification.
 - **Local Video & Bring-Your-Own Live TV:** Play local videos or import your own M3U/M3U8 playlist links or files with favorites and search.
-- **In-App Updates:** Optional automatic update checks with one-tap download and install from GitHub Releases.
+- **In-App Updates:** Optional automatic update checks from GitHub Releases with automatic UnknownAuto handoff when installed.
 
 ## Disclaimer
 

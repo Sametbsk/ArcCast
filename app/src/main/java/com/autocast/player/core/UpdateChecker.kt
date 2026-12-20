@@ -193,7 +193,19 @@ object UpdateChecker {
         }
     }
 
-    fun launchApkInstaller(context: Context, apkFile: File) {
+    enum class InstallLaunchMethod {
+        UNKNOWN_AUTO,
+        SYSTEM_INSTALLER
+    }
+
+    fun launchApkInstaller(
+        context: Context,
+        apkFile: File,
+        preferUnknownAuto: Boolean = true
+    ): InstallLaunchMethod {
+        if (preferUnknownAuto && UnknownAutoHelper.launchWithUnknownAuto(context, apkFile)) {
+            return InstallLaunchMethod.UNKNOWN_AUTO
+        }
         val uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
@@ -204,6 +216,7 @@ object UpdateChecker {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(installIntent)
+        return InstallLaunchMethod.SYSTEM_INSTALLER
     }
 
     fun isNewerVersion(remote: String, current: String): Boolean {

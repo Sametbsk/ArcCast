@@ -45,6 +45,7 @@ import com.autocast.player.R
 import com.autocast.player.core.AppSettings
 import com.autocast.player.core.CarCastController
 import com.autocast.player.core.CastIntentHelper
+import com.autocast.player.core.UnknownAutoHelper
 import com.autocast.player.core.UpdateChecker
 import com.autocast.player.databinding.ActivityMainBinding
 import com.autocast.player.databinding.DialogActionMenuBinding
@@ -141,6 +142,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateBatteryStatusBadge()
+        updateAndroidAutoInstallStatus()
     }
 
     private fun applySystemBarInsets() {
@@ -312,6 +314,18 @@ class MainActivity : AppCompatActivity() {
         binding.btnCheckUpdates.setOnClickListener {
             checkForUpdates(manual = true)
         }
+
+        binding.btnUnknownAutoAction.setOnClickListener {
+            if (UnknownAutoHelper.isUnknownAutoInstalled(this)) {
+                UnknownAutoHelper.openUnknownAuto(this)
+            } else {
+                UnknownAutoHelper.openReleasesPage(this)
+            }
+        }
+        binding.btnUnknownAutoGuide.setOnClickListener {
+            showUnknownAutoGuideDialog()
+        }
+        updateAndroidAutoInstallStatus()
 
         binding.btnShowTour.setOnClickListener {
             startSpotlightTour()
@@ -528,10 +542,19 @@ class MainActivity : AppCompatActivity() {
         dialogBinding.btnUpdateLater.setOnClickListener { dialog.dismiss() }
 
         if (!release.apkDownloadUrl.isNullOrBlank()) {
-            dialogBinding.btnUpdateAction.setText(R.string.btn_download_install)
+            val hasUnknownAuto = UnknownAutoHelper.isUnknownAutoInstalled(this)
+            val isPlayAttributed = UnknownAutoHelper.getInstallAttribution(this).isPlayAttributed
+            dialogBinding.btnUpdateAction.setText(
+                if (hasUnknownAuto) R.string.btn_update_via_unknownauto
+                else R.string.btn_download_install
+            )
             dialogBinding.btnUpdateAction.setOnClickListener {
                 dialog.dismiss()
-                startApkDownloadAndInstall(release)
+                if (!hasUnknownAuto && isPlayAttributed) {
+                    showPlayAttributionUpdateWarning(release)
+                } else {
+                    startApkDownloadAndInstall(release)
+                }
             }
         } else {
             dialogBinding.btnUpdateAction.setText(R.string.btn_open_release_page)
@@ -687,7 +710,14 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 if (dialog.isShowing) dialog.dismiss()
-                UpdateChecker.launchApkInstaller(this@MainActivity, apkFile)
+                val method = UpdateChecker.launchApkInstaller(this@MainActivity, apkFile)
+                if (method == UpdateChecker.InstallLaunchMethod.UNKNOWN_AUTO) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        R.string.toast_opening_in_unknownauto,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             } catch (e: Exception) {
                 if (dialog.isShowing) dialog.dismiss()
                 Toast.makeText(
@@ -731,6 +761,89 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
             runCatching { startActivity(appDetailsIntent) }
         }
+    }
+
+    private fun updateAndroidAutoInstallStatus() {
+        if (!::binding.isInitialized) return
+        val attribution = UnknownAutoHelper.getInstallAttribution(this)
+        val hasUnknownAuto = UnknownAutoHelper.isUnknownAutoInstalled(this)
+
+        if (attribution.isPlayAttributed) {
+            binding.tvAaInstallStatus.text = getString(R.string.aa_status_play_verified)
+            binding.tvAaInstallStatus.setTextColor(ContextCompat.getColor(this, R.color.status_connected))
+            binding.tvAaInstallStatus.backgroundTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(this, R.color.status_connected_bg)
+            )
+            binding.tvAaInstallDesc.text = getString(
+                if (hasUnknownAuto) R.string.setting_aa_install_desc_verified_ready
+                else R.string.setting_aa_install_desc_verified_missing
+            )
+        } else {
+            binding.tvAaInstallStatus.text = getString(R.string.aa_status_sideloaded)
+            binding.tvAaInstallStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+            binding.tvAaInstallStatus.backgroundTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(this, R.color.bg_pill)
+            )
+            binding.tvAaInstallDesc.text = getString(R.string.setting_aa_install_desc_sideloaded)
+        }
+
+        binding.btnUnknownAutoAction.setText(
+            if (hasUnknownAuto) R.string.btn_open_unknownauto
+            else R.string.btn_get_unknownauto
+        )
+    }
+
+    private fun showUnknownAutoGuideDialog() {
+        val dialogBinding = DialogObsidianConfirmBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        dialogBinding.tvConfirmTitle.setText(R.string.dialog_unknownauto_guide_title)
+        dialogBinding.tvConfirmMessage.setText(R.string.dialog_unknownauto_guide_message)
+        dialogBinding.btnConfirmCancel.setText(R.string.btn_later)
+        dialogBinding.btnConfirmPositive.setText(R.string.btn_download_unknownauto)
+        dialogBinding.btnConfirmPositive.setTextColor(ContextCompat.getColor(this, R.color.accent_fg))
+        dialogBinding.btnConfirmPositive.backgroundTintList = ColorStateList.valueOf(
+            ContextCompat.getColor(this, R.color.accent_bg)
+        )
+        dialogBinding.btnConfirmPositive.strokeWidth = 0
+
+        dialogBinding.btnConfirmCancel.setOnClickListener { dialog.dismiss() }
+        dialogBinding.btnConfirmPositive.setOnClickListener {
+            dialog.dismiss()
+            UnknownAutoHelper.openReleasesPage(this)
+        }
+        dialog.show()
+    }
+
+    private fun showPlayAttributionUpdateWarning(release: UpdateChecker.ReleaseInfo) {
+        val dialogBinding = DialogObsidianConfirmBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        dialogBinding.tvConfirmTitle.setText(R.string.dialog_update_play_warning_title)
+        dialogBinding.tvConfirmMessage.setText(R.string.dialog_update_play_warning_message)
+        dialogBinding.btnConfirmCancel.setText(R.string.btn_continue_anyway)
+        dialogBinding.btnConfirmPositive.setText(R.string.btn_get_unknownauto)
+        dialogBinding.btnConfirmPositive.setTextColor(ContextCompat.getColor(this, R.color.accent_fg))
+        dialogBinding.btnConfirmPositive.backgroundTintList = ColorStateList.valueOf(
+            ContextCompat.getColor(this, R.color.accent_bg)
+        )
+        dialogBinding.btnConfirmPositive.strokeWidth = 0
+
+        dialogBinding.btnConfirmCancel.setOnClickListener {
+            dialog.dismiss()
+            startApkDownloadAndInstall(release)
+        }
+        dialogBinding.btnConfirmPositive.setOnClickListener {
+            dialog.dismiss()
+            UnknownAutoHelper.openReleasesPage(this)
+        }
+        dialog.show()
     }
 
     private fun setupControls() {
