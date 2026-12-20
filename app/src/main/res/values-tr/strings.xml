@@ -180,6 +180,14 @@
     <string name="dialog_update_size_format">%1$.1f MB · GitHub Releases</string>
     <string name="dialog_update_no_notes">GitHub\'da yeni bir ArcCast sürümü yayınlandı.</string>
     <string name="btn_download_install">İndir ve Kur</string>
+    <string name="btn_download_apk">APK\'yı İndir</string>
+    <string name="btn_already_downloaded_install">İndirilen APK\'yı Kur</string>
+    <string name="dialog_update_ready_title">APK İndirilenlere Kaydedildi</string>
+    <string name="dialog_update_ready_message_unknownauto">%1$s konumuna kaydedildi.\n\nShizuku çalışıyorsa UnknownAuto\'da Aç\'a dokunun — ya da dilediğiniz zaman İndirilenler klasöründen seçip kurun.</string>
+    <string name="dialog_update_ready_message_no_unknownauto">%1$s konumuna kaydedildi.\n\nAndroid Auto uyumluluğunu korumak için bu APK\'yı UnknownAuto ile kurun. Dosyaya dilediğiniz zaman İndirilenler klasöründen ulaşabilirsiniz.</string>
+    <string name="btn_open_in_unknownauto">UnknownAuto\'da Aç</string>
+    <string name="btn_close">Kapat</string>
+    <string name="toast_download_cancelled">İndirme iptal edildi</string>
     <string name="btn_open_release_page">GitHub\'ı Aç</string>
     <string name="btn_later">Sonra</string>
     <string name="dialog_downloading_update">Güncelleme İndiriliyor…</string>

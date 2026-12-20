@@ -542,18 +542,17 @@ class MainActivity : AppCompatActivity() {
         dialogBinding.btnUpdateLater.setOnClickListener { dialog.dismiss() }
 
         if (!release.apkDownloadUrl.isNullOrBlank()) {
-            val hasUnknownAuto = UnknownAutoHelper.isUnknownAutoInstalled(this)
-            val isPlayAttributed = UnknownAutoHelper.getInstallAttribution(this).isPlayAttributed
+            val existingApk = UpdateChecker.findExistingDownloadedApk(this, release)
             dialogBinding.btnUpdateAction.setText(
-                if (hasUnknownAuto) R.string.btn_update_via_unknownauto
-                else R.string.btn_download_install
+                if (existingApk != null) R.string.btn_already_downloaded_install
+                else R.string.btn_download_apk
             )
             dialogBinding.btnUpdateAction.setOnClickListener {
                 dialog.dismiss()
-                if (!hasUnknownAuto && isPlayAttributed) {
-                    showPlayAttributionUpdateWarning(release)
+                if (existingApk != null) {
+                    showDownloadedApkReadyDialog(existingApk)
                 } else {
-                    startApkDownloadAndInstall(release)
+                    startApkDownload(release)
                 }
             }
         } else {
@@ -684,7 +683,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun startApkDownloadAndInstall(release: UpdateChecker.ReleaseInfo) {
+    private fun startApkDownload(release: UpdateChecker.ReleaseInfo) {
         val dialogBinding = DialogUpdateDownloadBinding.inflate(layoutInflater)
         dialogBinding.tvDownloadFile.text = release.apkFileName
         dialogBinding.tvDownloadPercent.text = getString(R.string.dialog_downloading_progress, 0)
@@ -697,9 +696,9 @@ class MainActivity : AppCompatActivity() {
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.show()
 
-        lifecycleScope.launch {
+        val downloadJob = lifecycleScope.launch {
             try {
-                val apkFile = UpdateChecker.downloadApk(this@MainActivity, release) { pct ->
+                val downloaded = UpdateChecker.downloadApkToDownloads(this@MainActivity, release) { pct ->
                     if (pct < 0) {
                         dialogBinding.pbDownloadProgress.isIndeterminate = true
                     } else {
@@ -710,14 +709,11 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 if (dialog.isShowing) dialog.dismiss()
-                val method = UpdateChecker.launchApkInstaller(this@MainActivity, apkFile)
-                if (method == UpdateChecker.InstallLaunchMethod.UNKNOWN_AUTO) {
-                    Toast.makeText(
-                        this@MainActivity,
-                        R.string.toast_opening_in_unknownauto,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                if (!isFinishing && !isDestroyed) {
+                    showDownloadedApkReadyDialog(downloaded)
                 }
+            } catch (_: kotlinx.coroutines.CancellationException) {
+                if (dialog.isShowing) dialog.dismiss()
             } catch (e: Exception) {
                 if (dialog.isShowing) dialog.dismiss()
                 Toast.makeText(
@@ -730,6 +726,56 @@ class MainActivity : AppCompatActivity() {
                 ).show()
             }
         }
+
+        dialogBinding.btnCancelDownload.setOnClickListener {
+            downloadJob.cancel()
+            if (dialog.isShowing) dialog.dismiss()
+            Toast.makeText(this, R.string.toast_download_cancelled, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showDownloadedApkReadyDialog(downloaded: UpdateChecker.DownloadedApk) {
+        val hasUnknownAuto = UnknownAutoHelper.isUnknownAutoInstalled(this)
+        val dialogBinding = DialogObsidianConfirmBinding.inflate(layoutInflater)
+        val dialog = MaterialAlertDialogBuilder(this)
+            .setView(dialogBinding.root)
+            .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        dialogBinding.tvConfirmTitle.setText(R.string.dialog_update_ready_title)
+        dialogBinding.tvConfirmMessage.text = getString(
+            if (hasUnknownAuto) R.string.dialog_update_ready_message_unknownauto
+            else R.string.dialog_update_ready_message_no_unknownauto,
+            downloaded.displayPath
+        )
+        dialogBinding.btnConfirmCancel.setText(R.string.btn_close)
+        dialogBinding.btnConfirmPositive.setText(
+            if (hasUnknownAuto) R.string.btn_open_in_unknownauto
+            else R.string.btn_get_unknownauto
+        )
+        dialogBinding.btnConfirmPositive.setTextColor(ContextCompat.getColor(this, R.color.accent_fg))
+        dialogBinding.btnConfirmPositive.backgroundTintList = ColorStateList.valueOf(
+            ContextCompat.getColor(this, R.color.accent_bg)
+        )
+        dialogBinding.btnConfirmPositive.strokeWidth = 0
+
+        dialogBinding.btnConfirmCancel.setOnClickListener { dialog.dismiss() }
+        dialogBinding.btnConfirmPositive.setOnClickListener {
+            dialog.dismiss()
+            if (hasUnknownAuto) {
+                val method = UpdateChecker.launchApkInstaller(
+                    this,
+                    downloaded.uri,
+                    preferUnknownAuto = true
+                )
+                if (method == UpdateChecker.InstallLaunchMethod.UNKNOWN_AUTO) {
+                    Toast.makeText(this, R.string.toast_opening_in_unknownauto, Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                UnknownAutoHelper.openReleasesPage(this)
+            }
+        }
+        dialog.show()
     }
 
     private fun updateBatteryStatusBadge() {
@@ -811,34 +857,6 @@ class MainActivity : AppCompatActivity() {
         dialogBinding.btnConfirmPositive.strokeWidth = 0
 
         dialogBinding.btnConfirmCancel.setOnClickListener { dialog.dismiss() }
-        dialogBinding.btnConfirmPositive.setOnClickListener {
-            dialog.dismiss()
-            UnknownAutoHelper.openReleasesPage(this)
-        }
-        dialog.show()
-    }
-
-    private fun showPlayAttributionUpdateWarning(release: UpdateChecker.ReleaseInfo) {
-        val dialogBinding = DialogObsidianConfirmBinding.inflate(layoutInflater)
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setView(dialogBinding.root)
-            .create()
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-
-        dialogBinding.tvConfirmTitle.setText(R.string.dialog_update_play_warning_title)
-        dialogBinding.tvConfirmMessage.setText(R.string.dialog_update_play_warning_message)
-        dialogBinding.btnConfirmCancel.setText(R.string.btn_continue_anyway)
-        dialogBinding.btnConfirmPositive.setText(R.string.btn_get_unknownauto)
-        dialogBinding.btnConfirmPositive.setTextColor(ContextCompat.getColor(this, R.color.accent_fg))
-        dialogBinding.btnConfirmPositive.backgroundTintList = ColorStateList.valueOf(
-            ContextCompat.getColor(this, R.color.accent_bg)
-        )
-        dialogBinding.btnConfirmPositive.strokeWidth = 0
-
-        dialogBinding.btnConfirmCancel.setOnClickListener {
-            dialog.dismiss()
-            startApkDownloadAndInstall(release)
-        }
         dialogBinding.btnConfirmPositive.setOnClickListener {
             dialog.dismiss()
             UnknownAutoHelper.openReleasesPage(this)

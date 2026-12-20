@@ -1,13 +1,20 @@
 package com.autocast.player.core
 
+import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
-import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -121,27 +128,78 @@ object UpdateChecker {
             }
         }
 
-    suspend fun downloadApk(
+    data class DownloadedApk(
+        val uri: Uri,
+        val fileName: String,
+        val displayPath: String,
+        val alreadyExisted: Boolean
+    )
+
+    fun findExistingDownloadedApk(context: Context, release: ReleaseInfo): DownloadedApk? {
+        val safeName = sanitizeApkFileName(release.apkFileName)
+        val resolver = context.contentResolver
+        val projection = arrayOf(
+            MediaStore.Downloads._ID,
+            MediaStore.Downloads.DISPLAY_NAME,
+            MediaStore.Downloads.SIZE,
+            MediaStore.Downloads.IS_PENDING
+        )
+        val selection = "${MediaStore.Downloads.DISPLAY_NAME} = ? AND ${MediaStore.Downloads.IS_PENDING} = 0"
+        return runCatching {
+            resolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                projection,
+                selection,
+                arrayOf(safeName),
+                "${MediaStore.Downloads.DATE_MODIFIED} DESC"
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val id = cursor.getLong(0)
+                val size = cursor.getLong(2)
+                if (size <= 0L) return@use null
+                if (release.apkSizeBytes > 0L && size != release.apkSizeBytes) return@use null
+                val uri = ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, id)
+                DownloadedApk(
+                    uri = uri,
+                    fileName = safeName,
+                    displayPath = "Downloads/$safeName",
+                    alreadyExisted = true
+                )
+            }
+        }.getOrNull()
+    }
+
+    suspend fun downloadApkToDownloads(
         context: Context,
         release: ReleaseInfo,
         onProgress: (Int) -> Unit
-    ): File = withContext(Dispatchers.IO) {
+    ): DownloadedApk = withContext(Dispatchers.IO) {
         val downloadUrl = requireNotNull(release.apkDownloadUrl) { "No APK asset URL" }
-        val updatesDir = File(context.cacheDir, "updates").apply {
-            if (exists()) {
-                listFiles()?.forEach { old ->
-                    if (old.isFile && (old.name.endsWith(".apk") || old.name.endsWith(".part"))) {
-                        old.delete()
-                    }
-                }
-            } else {
-                mkdirs()
-            }
+        findExistingDownloadedApk(context, release)?.let { existing ->
+            withContext(Dispatchers.Main) { onProgress(100) }
+            return@withContext existing
         }
 
-        val safeName = release.apkFileName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
-        val partFile = File(updatesDir, "$safeName.part")
-        val targetFile = File(updatesDir, safeName)
+        val safeName = sanitizeApkFileName(release.apkFileName)
+        val resolver = context.contentResolver
+
+        // Remove any stale or partial previous download with the same name owned by this app.
+        runCatching {
+            resolver.delete(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                "${MediaStore.Downloads.DISPLAY_NAME} = ?",
+                arrayOf(safeName)
+            )
+        }
+
+        val values = ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+            put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
+            put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }
+        val itemUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: throw IllegalStateException("Could not create file in Downloads")
 
         var conn: HttpURLConnection? = null
         try {
@@ -160,9 +218,11 @@ object UpdateChecker {
             var downloaded = 0L
             var lastReported = -1
             conn.inputStream.use { input ->
-                FileOutputStream(partFile).use { output ->
+                (resolver.openOutputStream(itemUri)
+                    ?: throw IllegalStateException("Could not open Downloads stream")).use { output ->
                     val buffer = ByteArray(16 * 1024)
                     while (true) {
+                        currentCoroutineContext().ensureActive()
                         val read = input.read(buffer)
                         if (read <= 0) break
                         output.write(buffer, 0, read)
@@ -182,16 +242,28 @@ object UpdateChecker {
                 }
             }
 
-            if (targetFile.exists()) targetFile.delete()
-            if (!partFile.renameTo(targetFile)) {
-                partFile.copyTo(targetFile, overwrite = true)
-                partFile.delete()
+            val readyValues = ContentValues().apply {
+                put(MediaStore.Downloads.IS_PENDING, 0)
             }
-            targetFile
+            resolver.update(itemUri, readyValues, null, null)
+
+            DownloadedApk(
+                uri = itemUri,
+                fileName = safeName,
+                displayPath = "Downloads/$safeName",
+                alreadyExisted = false
+            )
+        } catch (e: Throwable) {
+            runCatching { resolver.delete(itemUri, null, null) }
+            if (e is CancellationException) throw e
+            throw e
         } finally {
             conn?.disconnect()
         }
     }
+
+    private fun sanitizeApkFileName(rawName: String): String =
+        rawName.replace(Regex("[^a-zA-Z0-9._-]"), "_")
 
     enum class InstallLaunchMethod {
         UNKNOWN_AUTO,
@@ -200,23 +272,31 @@ object UpdateChecker {
 
     fun launchApkInstaller(
         context: Context,
+        apkUri: Uri,
+        preferUnknownAuto: Boolean = true
+    ): InstallLaunchMethod {
+        if (preferUnknownAuto && UnknownAutoHelper.launchWithUnknownAuto(context, apkUri)) {
+            return InstallLaunchMethod.UNKNOWN_AUTO
+        }
+        val installIntent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(apkUri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(installIntent)
+        return InstallLaunchMethod.SYSTEM_INSTALLER
+    }
+
+    fun launchApkInstaller(
+        context: Context,
         apkFile: File,
         preferUnknownAuto: Boolean = true
     ): InstallLaunchMethod {
-        if (preferUnknownAuto && UnknownAutoHelper.launchWithUnknownAuto(context, apkFile)) {
-            return InstallLaunchMethod.UNKNOWN_AUTO
-        }
         val uri = FileProvider.getUriForFile(
             context,
             "${context.packageName}.fileprovider",
             apkFile
         )
-        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        context.startActivity(installIntent)
-        return InstallLaunchMethod.SYSTEM_INSTALLER
+        return launchApkInstaller(context, uri, preferUnknownAuto)
     }
 
     fun isNewerVersion(remote: String, current: String): Boolean {

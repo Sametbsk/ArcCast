@@ -73,13 +73,22 @@ object UnknownAutoHelper {
                 "${context.packageName}.fileprovider",
                 apkFile
             )
-            context.grantUriPermission(
-                PACKAGE_NAME,
-                uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
+            launchWithUnknownAuto(context, uri)
+        }.getOrDefault(false)
+    }
+
+    fun launchWithUnknownAuto(context: Context, apkUri: Uri): Boolean {
+        if (!isUnknownAutoInstalled(context)) return false
+        return runCatching {
+            runCatching {
+                context.grantUriPermission(
+                    PACKAGE_NAME,
+                    apkUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
             val intent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(uri, "application/vnd.android.package-archive")
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
                 setPackage(PACKAGE_NAME)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
             }

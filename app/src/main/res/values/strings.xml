@@ -180,6 +180,14 @@
     <string name="dialog_update_size_format">%1$.1f MB · GitHub Releases</string>
     <string name="dialog_update_no_notes">A newer version of ArcCast is available on GitHub.</string>
     <string name="btn_download_install">Download &amp; Install</string>
+    <string name="btn_download_apk">Download APK</string>
+    <string name="btn_already_downloaded_install">Install Downloaded APK</string>
+    <string name="dialog_update_ready_title">APK Saved to Downloads</string>
+    <string name="dialog_update_ready_message_unknownauto">Saved to %1$s.\n\nMake sure Shizuku is running, then tap Open in UnknownAuto — or pick it anytime later from your Downloads folder.</string>
+    <string name="dialog_update_ready_message_no_unknownauto">Saved to %1$s.\n\nTo keep Android Auto working, install this APK via UnknownAuto. You can also pick it anytime later from your Downloads folder.</string>
+    <string name="btn_open_in_unknownauto">Open in UnknownAuto</string>
+    <string name="btn_close">Close</string>
+    <string name="toast_download_cancelled">Download cancelled</string>
     <string name="btn_open_release_page">Open GitHub</string>
     <string name="btn_later">Later</string>
     <string name="dialog_downloading_update">Downloading Update…</string>
