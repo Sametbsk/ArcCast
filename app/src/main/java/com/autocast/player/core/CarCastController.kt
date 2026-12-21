@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.service.quicksettings.TileService
+import android.text.Html
 import android.util.Log
 import android.widget.Toast
 import androidx.annotation.OptIn
@@ -105,6 +106,7 @@ object CarCastController {
         val activeChannelId: String? = null,
         val preferredQuality: VideoQuality = VideoQuality.AUTO,
         val videoZoomMode: AppSettings.VideoZoomMode = AppSettings.VideoZoomMode.FIT,
+        val carBrightnessPercent: Int = AppSettings.DEFAULT_CAR_BRIGHTNESS_PERCENT,
         val activeVideoHeight: Int = 0,
         val mediaTitle: String = "",
         val webUrl: String = "",
@@ -160,7 +162,12 @@ object CarCastController {
         PlaybackPositionStore.init(ctx)
         audioDelayMs = AppSettings.settings.value.audioDelayMs
         volumeBoostProcessor.boostPercent = AppSettings.settings.value.audioBoostPercent
-        _state.update { it.copy(videoZoomMode = AppSettings.settings.value.videoZoomMode) }
+        _state.update {
+            it.copy(
+                videoZoomMode = AppSettings.settings.value.videoZoomMode,
+                carBrightnessPercent = AppSettings.settings.value.carBrightnessPercent
+            )
+        }
         runOnMain {
             if (playerInstance == null) {
                 playerInstance = buildPlayer(ctx)
@@ -178,6 +185,11 @@ object CarCastController {
 
     fun setVideoZoomMode(mode: AppSettings.VideoZoomMode) {
         _state.update { it.copy(videoZoomMode = mode) }
+    }
+
+    fun setCarBrightnessPercent(percent: Int) {
+        val clamped = percent.coerceIn(AppSettings.MIN_CAR_BRIGHTNESS_PERCENT, AppSettings.MAX_CAR_BRIGHTNESS_PERCENT)
+        _state.update { it.copy(carBrightnessPercent = clamped) }
     }
 
     @OptIn(UnstableApi::class)
@@ -1183,7 +1195,8 @@ object CarCastController {
             return false
         }
         val source = CastIntentHelper.detectSourceLabel(url)
-        val displayTitle = cleanWebTitle(initialTitle) ?: url.removePrefix("https://").removePrefix("http://").take(64)
+        val cleanedInitial = cleanWebTitle(initialTitle)
+        val displayTitle = cleanedInitial ?: url.removePrefix("https://").removePrefix("http://").take(64)
         val item = QueueItem(
             title = displayTitle,
             sourceLabel = source,
@@ -1192,7 +1205,102 @@ object CarCastController {
         )
         _state.update { it.copy(queue = it.queue + item) }
         notifyStatusChanged()
+        if (cleanedInitial == null) {
+            resolveQueueItemTitleAsync(item.id, url)
+        }
         return true
+    }
+
+    private fun resolveQueueItemTitleAsync(itemId: String, url: String) {
+        controllerScope.launch(Dispatchers.IO) {
+            val resolved = fetchRemoteVideoTitle(url) ?: return@launch
+            val cleaned = cleanWebTitle(resolved) ?: return@launch
+            withContext(Dispatchers.Main.immediate) {
+                var changed = false
+                _state.update { current ->
+                    val updatedQueue = current.queue.map { entry ->
+                        if (entry.id == itemId && entry.title != cleaned) {
+                            changed = true
+                            entry.copy(title = cleaned)
+                        } else {
+                            entry
+                        }
+                    }
+                    if (changed) current.copy(queue = updatedQueue) else current
+                }
+                if (changed) notifyStatusChanged()
+            }
+        }
+    }
+
+    private fun fetchRemoteVideoTitle(url: String): String? {
+        if (CastIntentHelper.isYouTubeUrl(url)) {
+            fetchYouTubeOEmbedTitle(url)?.let { return it }
+        }
+        return fetchHtmlPageTitle(url)
+    }
+
+    private fun fetchYouTubeOEmbedTitle(url: String): String? {
+        var conn: java.net.HttpURLConnection? = null
+        return runCatching {
+            val encoded = java.net.URLEncoder.encode(url, "UTF-8")
+            val endpoint = "https://www.youtube.com/oembed?url=$encoded&format=json"
+            conn = (java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 5_000
+                readTimeout = 5_000
+                requestMethod = "GET"
+                setRequestProperty("Accept", "application/json")
+            }
+            if (conn?.responseCode !in 200..299) return@runCatching null
+            val body = conn?.inputStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: return@runCatching null
+            org.json.JSONObject(body).optString("title").trim().takeIf { it.isNotBlank() }
+        }.getOrNull().also {
+            conn?.disconnect()
+        }
+    }
+
+    private fun fetchHtmlPageTitle(url: String): String? {
+        var conn: java.net.HttpURLConnection? = null
+        return runCatching {
+            conn = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 5_000
+                readTimeout = 5_000
+                instanceFollowRedirects = true
+                requestMethod = "GET"
+                setRequestProperty(
+                    "User-Agent",
+                    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+                )
+            }
+            if (conn?.responseCode !in 200..299) return@runCatching null
+            val bytes = ByteArray(32 * 1024)
+            val totalRead = conn?.inputStream?.use { input ->
+                var offset = 0
+                while (offset < bytes.size) {
+                    val n = input.read(bytes, offset, bytes.size - offset)
+                    if (n <= 0) break
+                    offset += n
+                }
+                offset
+            } ?: 0
+            if (totalRead <= 0) return@runCatching null
+            val snippet = String(bytes, 0, totalRead, Charsets.UTF_8)
+            val ogMatch = Regex(
+                """<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']""",
+                RegexOption.IGNORE_CASE
+            ).find(snippet) ?: Regex(
+                """<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']""",
+                RegexOption.IGNORE_CASE
+            ).find(snippet)
+            val raw = ogMatch?.groupValues?.getOrNull(1)
+                ?: Regex("""<title[^>]*>([\s\S]*?)</title>""", RegexOption.IGNORE_CASE)
+                    .find(snippet)?.groupValues?.getOrNull(1)
+                ?: return@runCatching null
+            Html.fromHtml(raw, Html.FROM_HTML_MODE_LEGACY).toString().replace(Regex("\\s+"), " ").trim()
+                .takeIf { it.isNotBlank() }
+        }.getOrNull().also {
+            conn?.disconnect()
+        }
     }
 
     fun enqueueVideo(uri: Uri, title: String): Boolean {

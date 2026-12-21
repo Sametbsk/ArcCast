@@ -81,9 +81,57 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingHorizontal="16dp"
-                android:paddingTop="6dp"
                 android:paddingBottom="12dp">
+
+                <!-- Edge-to-Edge Phone Video Preview (visible only when car is NOT connected) -->
+                <FrameLayout
+                    android:id="@+id/phonePreviewContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="220dp"
+                    android:layout_marginBottom="10dp"
+                    android:background="#000000"
+                    android:visibility="gone">
+
+                    <androidx.media3.ui.PlayerView
+                        android:id="@+id/phonePreviewPlayerView"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        app:keep_content_on_player_reset="false"
+                        app:resize_mode="fit"
+                        app:surface_type="texture_view"
+                        app:use_controller="false" />
+
+                    <View
+                        android:id="@+id/phoneDimOverlay"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:alpha="0"
+                        android:background="#000000"
+                        android:clickable="false"
+                        android:focusable="false"
+                        android:visibility="gone" />
+
+                    <ImageButton
+                        android:id="@+id/btnPhoneFullscreen"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:layout_gravity="bottom|end"
+                        android:layout_margin="10dp"
+                        android:background="@drawable/bg_dot_circle"
+                        android:backgroundTint="#99000000"
+                        android:contentDescription="@string/cd_fullscreen"
+                        android:padding="7dp"
+                        android:scaleType="centerInside"
+                        android:src="@drawable/ic_fullscreen"
+                        app:tint="#FFFFFF" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="6dp">
 
                 <!-- Hero Sculpted Card -->
                 <LinearLayout
@@ -350,47 +398,117 @@
                                 app:iconTint="@color/text_primary" />
                         </LinearLayout>
 
-                        <!-- Volume Boost Bar (ExoPlayer VIDEO/Live mode) -->
+                        <!-- Volume Boost Bar + Separate Brightness Toggle Pill -->
                         <LinearLayout
-                            android:id="@+id/audioBoostContainer"
+                            android:id="@+id/audioControlsRow"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <LinearLayout
+                                android:id="@+id/audioBoostContainer"
+                                android:layout_width="0dp"
+                                android:layout_height="40dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_obsidian_badge"
+                                android:backgroundTint="@color/bg_pill"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:paddingHorizontal="12dp">
+
+                                <ImageView
+                                    android:id="@+id/ivAudioBoostIcon"
+                                    android:layout_width="16dp"
+                                    android:layout_height="16dp"
+                                    android:contentDescription="@string/setting_audio_boost_title"
+                                    android:src="@drawable/ic_volume_on"
+                                    app:tint="@color/text_secondary" />
+
+                                <SeekBar
+                                    android:id="@+id/seekAudioBoost"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginHorizontal="6dp"
+                                    android:layout_weight="1"
+                                    android:max="20"
+                                    android:paddingStart="6dp"
+                                    android:paddingEnd="6dp"
+                                    android:progress="0"
+                                    android:progressDrawable="@drawable/seekbar_obsidian_progress"
+                                    android:splitTrack="false"
+                                    android:thumb="@drawable/seekbar_obsidian_thumb" />
+
+                                <TextView
+                                    android:id="@+id/tvAudioBoostValue"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFeatureSettings="tnum"
+                                    android:gravity="end"
+                                    android:minWidth="38dp"
+                                    android:text="100%"
+                                    android:textColor="@color/text_primary"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <ImageButton
+                                android:id="@+id/btnToggleBrightnessBar"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:layout_marginStart="8dp"
+                                android:background="@drawable/bg_obsidian_badge"
+                                android:backgroundTint="@color/bg_pill"
+                                android:contentDescription="@string/cd_car_brightness"
+                                android:padding="10dp"
+                                android:scaleType="centerInside"
+                                android:src="@drawable/ic_brightness"
+                                app:tint="@color/text_secondary" />
+                        </LinearLayout>
+
+                        <!-- Collapsible Car Display Brightness Bar (30% - 100%) -->
+                        <LinearLayout
+                            android:id="@+id/carBrightnessContainer"
                             android:layout_width="match_parent"
                             android:layout_height="40dp"
-                            android:layout_marginTop="10dp"
+                            android:layout_marginTop="8dp"
                             android:background="@drawable/bg_obsidian_badge"
                             android:backgroundTint="@color/bg_pill"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:paddingHorizontal="12dp">
+                            android:paddingHorizontal="12dp"
+                            android:visibility="gone">
 
                             <ImageView
-                                android:id="@+id/ivAudioBoostIcon"
+                                android:id="@+id/ivCarBrightnessIcon"
                                 android:layout_width="16dp"
                                 android:layout_height="16dp"
-                                android:contentDescription="@string/setting_audio_boost_title"
-                                android:src="@drawable/ic_volume_on"
+                                android:contentDescription="@string/cd_car_brightness"
+                                android:src="@drawable/ic_brightness"
                                 app:tint="@color/text_secondary" />
 
                             <SeekBar
-                                android:id="@+id/seekAudioBoost"
+                                android:id="@+id/seekCarBrightness"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginHorizontal="6dp"
                                 android:layout_weight="1"
-                                android:max="20"
+                                android:max="14"
                                 android:paddingStart="6dp"
                                 android:paddingEnd="6dp"
-                                android:progress="0"
+                                android:progress="14"
                                 android:progressDrawable="@drawable/seekbar_obsidian_progress"
                                 android:splitTrack="false"
                                 android:thumb="@drawable/seekbar_obsidian_thumb" />
 
                             <TextView
-                                android:id="@+id/tvAudioBoostValue"
+                                android:id="@+id/tvCarBrightnessValue"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:fontFeatureSettings="tnum"
-                                android:minWidth="38dp"
                                 android:gravity="end"
+                                android:minWidth="38dp"
                                 android:text="100%"
                                 android:textColor="@color/text_primary"
                                 android:textSize="12sp"
@@ -655,6 +773,7 @@
                             app:strokeColor="@color/stroke_subtle"
                             app:strokeWidth="1dp" />
                     </LinearLayout>
+                </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>
@@ -1641,5 +1760,122 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:visibility="gone" />
+
+    <!-- Phone Fullscreen Video Overlay -->
+    <FrameLayout
+        android:id="@+id/phoneFullscreenOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#000000"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <androidx.media3.ui.PlayerView
+            android:id="@+id/phoneFullscreenPlayerView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            app:keep_content_on_player_reset="false"
+            app:resize_mode="fit"
+            app:surface_type="texture_view"
+            app:use_controller="false" />
+
+        <View
+            android:id="@+id/phoneFullscreenDimOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:alpha="0"
+            android:background="#000000"
+            android:clickable="false"
+            android:focusable="false"
+            android:visibility="gone" />
+
+        <FrameLayout
+            android:id="@+id/phoneFullscreenControls"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#55000000"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnFsBack10"
+                    style="@style/Widget.Material3.Button.UnelevatedButton"
+                    android:layout_width="54dp"
+                    android:layout_height="54dp"
+                    android:contentDescription="@string/cd_seek_back_10"
+                    android:insetLeft="0dp"
+                    android:insetTop="0dp"
+                    android:insetRight="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="−10s"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    app:backgroundTint="#80000000"
+                    app:cornerRadius="27dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnFsPlayPause"
+                    style="@style/Widget.Material3.Button.UnelevatedButton"
+                    android:layout_width="68dp"
+                    android:layout_height="68dp"
+                    android:layout_marginHorizontal="24dp"
+                    android:contentDescription="@string/btn_pause"
+                    android:insetLeft="0dp"
+                    android:insetTop="0dp"
+                    android:insetRight="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    app:backgroundTint="#CC000000"
+                    app:cornerRadius="34dp"
+                    app:icon="@drawable/ic_pause"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="28dp"
+                    app:iconTint="#FFFFFF" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnFsFwd10"
+                    style="@style/Widget.Material3.Button.UnelevatedButton"
+                    android:layout_width="54dp"
+                    android:layout_height="54dp"
+                    android:contentDescription="@string/cd_seek_fwd_10"
+                    android:insetLeft="0dp"
+                    android:insetTop="0dp"
+                    android:insetRight="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="+10s"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    app:backgroundTint="#80000000"
+                    app:cornerRadius="27dp" />
+            </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/btnExitPhoneFullscreen"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:layout_gravity="bottom|end"
+                android:layout_margin="18dp"
+                android:background="@drawable/bg_dot_circle"
+                android:backgroundTint="#99000000"
+                android:contentDescription="@string/cd_exit_fullscreen"
+                android:padding="9dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_fullscreen_exit"
+                app:tint="#FFFFFF" />
+        </FrameLayout>
+    </FrameLayout>
 
 </FrameLayout>

@@ -151,8 +151,23 @@ class CarPresentation(
                     CarCastController.CastMode.VIDEO -> showVideo(state)
                     CarCastController.CastMode.WEB -> showWeb(state)
                 }
+                applyCarBrightness(
+                    percent = state.carBrightnessPercent,
+                    active = state.mode != CarCastController.CastMode.IDLE
+                )
             }
         }
+    }
+
+    private fun applyCarBrightness(percent: Int, active: Boolean) {
+        if (!active || percent >= 100) {
+            binding.carDimOverlay.visibility = View.GONE
+            binding.carDimOverlay.alpha = 0f
+            return
+        }
+        val dimAlpha = ((100 - percent).coerceIn(0, 70)) / 100f
+        binding.carDimOverlay.alpha = dimAlpha
+        binding.carDimOverlay.visibility = View.VISIBLE
     }
 
     private fun observeWebCommands() {

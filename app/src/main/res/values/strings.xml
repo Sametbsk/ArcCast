@@ -56,6 +56,9 @@
     <string name="btn_zoom_prefix">Screen: %1$s</string>
     <string name="toast_zoom_selected">Screen: %1$s</string>
     <string name="toast_resumed_from">Resuming from %1$s</string>
+    <string name="cd_car_brightness">Car display brightness</string>
+    <string name="cd_fullscreen">Fullscreen</string>
+    <string name="cd_exit_fullscreen">Exit fullscreen</string>
     <string name="btn_skip_ad">Skip Ad</string>
     <string name="btn_reload">Reload</string>
     <string name="hint_smart_url">Paste link…</string>

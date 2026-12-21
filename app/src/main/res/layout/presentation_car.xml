@@ -81,6 +81,16 @@
         android:background="#000000"
         android:visibility="gone" />
 
+    <View
+        android:id="@+id/carDimOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:background="#000000"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/webErrorOverlay"
         android:layout_width="match_parent"

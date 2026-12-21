@@ -20,6 +20,7 @@ object AppSettings {
     private const val KEY_AUDIO_DELAY_MS = "audio_delay_ms"
     private const val KEY_AUDIO_BOOST_PERCENT = "audio_boost_percent"
     private const val KEY_VIDEO_ZOOM_MODE = "video_zoom_mode"
+    private const val KEY_CAR_BRIGHTNESS_PERCENT = "car_brightness_percent"
     private const val KEY_AUTO_UPDATE = "auto_update_check_enabled"
     private const val KEY_LAST_UPDATE_CHECK = "last_update_check_ms"
     private const val KEY_ONBOARDING_DONE = "onboarding_completed"
@@ -33,6 +34,11 @@ object AppSettings {
     const val MAX_AUDIO_BOOST_PERCENT = 200
     const val AUDIO_BOOST_STEP_PERCENT = 5
     const val DEFAULT_AUDIO_BOOST_PERCENT = 100
+
+    const val MIN_CAR_BRIGHTNESS_PERCENT = 30
+    const val MAX_CAR_BRIGHTNESS_PERCENT = 100
+    const val CAR_BRIGHTNESS_STEP_PERCENT = 5
+    const val DEFAULT_CAR_BRIGHTNESS_PERCENT = 100
 
     enum class VideoZoomMode(val id: String) {
         FIT("fit"),
@@ -54,6 +60,7 @@ object AppSettings {
         val audioDelayMs: Int = 0,
         val audioBoostPercent: Int = DEFAULT_AUDIO_BOOST_PERCENT,
         val videoZoomMode: VideoZoomMode = VideoZoomMode.FIT,
+        val carBrightnessPercent: Int = DEFAULT_CAR_BRIGHTNESS_PERCENT,
         val autoUpdateCheckEnabled: Boolean = true
     )
 
@@ -77,12 +84,14 @@ object AppSettings {
             audioDelayMs = sp.getInt(KEY_AUDIO_DELAY_MS, 0).coerceIn(MIN_AUDIO_DELAY_MS, MAX_AUDIO_DELAY_MS),
             audioBoostPercent = sanitizeAudioBoost(sp.getInt(KEY_AUDIO_BOOST_PERCENT, DEFAULT_AUDIO_BOOST_PERCENT)),
             videoZoomMode = VideoZoomMode.fromId(sp.getString(KEY_VIDEO_ZOOM_MODE, VideoZoomMode.FIT.id)),
+            carBrightnessPercent = sanitizeCarBrightness(sp.getInt(KEY_CAR_BRIGHTNESS_PERCENT, DEFAULT_CAR_BRIGHTNESS_PERCENT)),
             autoUpdateCheckEnabled = sp.getBoolean(KEY_AUTO_UPDATE, true)
         )
         _settings.value = loaded
         CarCastController.setAudioDelayMs(loaded.audioDelayMs)
         CarCastController.setAudioBoostPercent(loaded.audioBoostPercent)
         CarCastController.setVideoZoomMode(loaded.videoZoomMode)
+        CarCastController.setCarBrightnessPercent(loaded.carBrightnessPercent)
         syncQuickTileComponent(ctx, loaded.quickTileEnabled)
     }
 
@@ -127,6 +136,16 @@ object AppSettings {
         _settings.value = _settings.value.copy(videoZoomMode = mode)
         CarCastController.setVideoZoomMode(mode)
     }
+
+    fun setCarBrightnessPercent(percent: Int) {
+        val sanitized = sanitizeCarBrightness(percent)
+        prefs?.edit()?.putInt(KEY_CAR_BRIGHTNESS_PERCENT, sanitized)?.apply()
+        _settings.value = _settings.value.copy(carBrightnessPercent = sanitized)
+        CarCastController.setCarBrightnessPercent(sanitized)
+    }
+
+    private fun sanitizeCarBrightness(percent: Int): Int =
+        percent.coerceIn(MIN_CAR_BRIGHTNESS_PERCENT, MAX_CAR_BRIGHTNESS_PERCENT)
 
     private fun sanitizeAudioBoost(percent: Int): Int =
         percent.coerceIn(MIN_AUDIO_BOOST_PERCENT, MAX_AUDIO_BOOST_PERCENT)

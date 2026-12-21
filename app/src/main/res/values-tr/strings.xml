@@ -56,6 +56,9 @@
     <string name="btn_zoom_prefix">Ekran: %1$s</string>
     <string name="toast_zoom_selected">Ekran: %1$s</string>
     <string name="toast_resumed_from">Kaldığı yerden devam ediliyor (%1$s)</string>
+    <string name="cd_car_brightness">Araç ekran parlaklığı</string>
+    <string name="cd_fullscreen">Tam ekran</string>
+    <string name="cd_exit_fullscreen">Tam ekrandan çık</string>
     <string name="btn_skip_ad">Reklamı Atla</string>
     <string name="btn_reload">Yenile</string>
     <string name="hint_smart_url">Link yapıştır…</string>

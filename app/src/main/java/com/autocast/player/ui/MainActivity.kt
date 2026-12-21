@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -38,7 +39,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.widget.doAfterTextChanged
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.autocast.player.BuildConfig
 import com.autocast.player.R
@@ -76,6 +80,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var channelAdapter: TvChannelAdapter
 
     private var isUserSeeking = false
+    private var isBrightnessBarExpanded = false
+    private var isActivityStarted = false
+    private var isPhoneFullscreen = false
+    private var fsControlsHideJob: kotlinx.coroutines.Job? = null
+    private var previewFsFadeJob: kotlinx.coroutines.Job? = null
     private var selectedCategory: String = CATEGORY_ALL
     private var searchQuery: String = ""
     private var lastCategoryKeys: List<String> = emptyList()
@@ -128,7 +137,9 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (binding.spotlightOverlay.visibility == View.VISIBLE) {
+                if (isPhoneFullscreen) {
+                    exitPhoneFullscreen()
+                } else if (binding.spotlightOverlay.visibility == View.VISIBLE) {
                     binding.spotlightOverlay.dismiss(notifyComplete = true)
                 } else {
                     isEnabled = false
@@ -137,6 +148,23 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
+    }
+
+    override fun onStart() {
+        super.onStart()
+        isActivityStarted = true
+        if (::binding.isInitialized) {
+            updatePhonePreview(CarCastController.state.value)
+        }
+    }
+
+    override fun onStop() {
+        isActivityStarted = false
+        if (::binding.isInitialized) {
+            binding.phonePreviewPlayerView.player = null
+            binding.phoneFullscreenPlayerView.player = null
+        }
+        super.onStop()
     }
 
     override fun onResume() {
@@ -340,6 +368,77 @@ class MainActivity : AppCompatActivity() {
         binding.tvAudioBoostValue.setOnClickListener {
             AppSettings.setAudioBoostPercent(AppSettings.DEFAULT_AUDIO_BOOST_PERCENT)
             renderAudioBoost(AppSettings.DEFAULT_AUDIO_BOOST_PERCENT)
+        }
+
+        fun renderCarBrightness(percent: Int) {
+            val step = ((percent - AppSettings.MIN_CAR_BRIGHTNESS_PERCENT) / AppSettings.CAR_BRIGHTNESS_STEP_PERCENT)
+                .coerceIn(0, binding.seekCarBrightness.max)
+            binding.seekCarBrightness.progress = step
+            binding.tvCarBrightnessValue.text = "$percent%"
+            val dimmed = percent < AppSettings.MAX_CAR_BRIGHTNESS_PERCENT
+            val highlighted = dimmed || isBrightnessBarExpanded
+            binding.ivCarBrightnessIcon.imageTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(this, if (dimmed) R.color.text_primary else R.color.text_secondary)
+            )
+            binding.btnToggleBrightnessBar.backgroundTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(this, if (highlighted) R.color.accent_bg else R.color.bg_pill)
+            )
+            binding.btnToggleBrightnessBar.imageTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(this, if (highlighted) R.color.accent_fg else R.color.text_secondary)
+            )
+        }
+        fun toggleBrightnessBar() {
+            isBrightnessBarExpanded = !isBrightnessBarExpanded
+            binding.carBrightnessContainer.visibility = if (isBrightnessBarExpanded) View.VISIBLE else View.GONE
+            renderCarBrightness(AppSettings.settings.value.carBrightnessPercent)
+        }
+        renderCarBrightness(current.carBrightnessPercent)
+        binding.btnToggleBrightnessBar.setOnClickListener { toggleBrightnessBar() }
+        binding.seekCarBrightness.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) {
+                    val percent = AppSettings.MIN_CAR_BRIGHTNESS_PERCENT + progress * AppSettings.CAR_BRIGHTNESS_STEP_PERCENT
+                    AppSettings.setCarBrightnessPercent(percent)
+                    renderCarBrightness(percent)
+                }
+            }
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+        })
+        binding.tvCarBrightnessValue.setOnClickListener {
+            AppSettings.setCarBrightnessPercent(AppSettings.DEFAULT_CAR_BRIGHTNESS_PERCENT)
+            renderCarBrightness(AppSettings.DEFAULT_CAR_BRIGHTNESS_PERCENT)
+        }
+
+        binding.phonePreviewContainer.post {
+            val w = binding.phonePreviewContainer.width
+            if (w > 0) {
+                val targetH = (w * 9) / 16
+                if (binding.phonePreviewContainer.layoutParams.height != targetH) {
+                    binding.phonePreviewContainer.layoutParams = binding.phonePreviewContainer.layoutParams.apply {
+                        height = targetH
+                    }
+                }
+            }
+        }
+        binding.phonePreviewContainer.setOnClickListener {
+            schedulePreviewFullscreenFade()
+        }
+        binding.btnPhoneFullscreen.setOnClickListener { enterPhoneFullscreen() }
+        binding.btnExitPhoneFullscreen.setOnClickListener { exitPhoneFullscreen() }
+        binding.phoneFullscreenOverlay.setOnClickListener { toggleFullscreenControls() }
+        binding.btnFsBack10.setOnClickListener {
+            CarCastController.seekVideoBy(-10_000L)
+            scheduleHideFullscreenControls()
+        }
+        binding.btnFsFwd10.setOnClickListener {
+            CarCastController.seekVideoBy(10_000L)
+            scheduleHideFullscreenControls()
+        }
+        binding.btnFsPlayPause.setOnClickListener {
+            CarCastController.togglePlayPause()
+            scheduleHideFullscreenControls()
         }
 
         binding.switchAutoUpdate.isChecked = current.autoUpdateCheckEnabled
@@ -562,8 +661,9 @@ class MainActivity : AppCompatActivity() {
             getString(R.string.dialog_update_source)
         }
 
-        val rawNotes = release.releaseNotes.ifBlank { getString(R.string.dialog_update_no_notes) }
-        dialogBinding.tvUpdateNotes.text = formatMarkdownNotes(extractLocalizedReleaseNotes(rawNotes))
+        val combinedNotes = buildCombinedLocalizedReleaseNotes(release)
+            .ifBlank { getString(R.string.dialog_update_no_notes) }
+        dialogBinding.tvUpdateNotes.text = formatMarkdownNotes(combinedNotes)
 
         val maxNotesHeight = (resources.displayMetrics.heightPixels * 0.45f).toInt()
         dialogBinding.svUpdateNotes.post {
@@ -601,6 +701,24 @@ class MainActivity : AppCompatActivity() {
         }
 
         dialog.show()
+    }
+
+    private fun buildCombinedLocalizedReleaseNotes(release: UpdateChecker.ReleaseInfo): String {
+        val entries = release.versionNotesList
+        if (entries.size <= 1) {
+            return extractLocalizedReleaseNotes(release.releaseNotes)
+        }
+        val redundantHeadingRegex = Regex(
+            "^#{1,6}\\s*(?:What's New|Yenilikler)\\s*$",
+            setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE)
+        )
+        return entries.mapNotNull { entry ->
+            val localized = extractLocalizedReleaseNotes(entry.rawBody)
+                .replace(redundantHeadingRegex, "")
+                .trim()
+            if (localized.isBlank()) null
+            else "### ${entry.tagName}\n$localized"
+        }.joinToString("\n\n")
     }
 
     private fun extractLocalizedReleaseNotes(rawNotes: String): String {
@@ -1680,8 +1798,15 @@ class MainActivity : AppCompatActivity() {
 
                 binding.activeMediaGroup.visibility = if (isIdle) View.GONE else View.VISIBLE
                 binding.idleStateGroup.visibility = if (isIdle) View.VISIBLE else View.GONE
+                updatePhonePreview(state)
                 binding.videoSeekContainer.visibility = if (!isIdle && !isLive) View.VISIBLE else View.GONE
-                binding.audioBoostContainer.visibility = if (isVideo) View.VISIBLE else View.GONE
+                binding.audioControlsRow.visibility = if (isVideo) View.VISIBLE else View.GONE
+                if (isIdle || !isVideo) {
+                    isBrightnessBarExpanded = false
+                    binding.carBrightnessContainer.visibility = View.GONE
+                } else {
+                    binding.carBrightnessContainer.visibility = if (isBrightnessBarExpanded) View.VISIBLE else View.GONE
+                }
                 val showReload = isWeb || (isVideo && state.webUrl.isNotBlank())
                 binding.btnZoomMode.visibility = if (isVideo) View.VISIBLE else View.GONE
                 binding.btnZoomMode.text = getString(R.string.btn_zoom_prefix, zoomModeLabel(state.videoZoomMode))
@@ -1807,6 +1932,171 @@ class MainActivity : AppCompatActivity() {
             if (idx < queue.lastIndex) {
                 addHairlineDivider(binding.queueItemsContainer)
             }
+        }
+    }
+
+    override fun onDestroy() {
+        fsControlsHideJob?.cancel()
+        previewFsFadeJob?.cancel()
+        if (::binding.isInitialized) {
+            binding.phonePreviewPlayerView.player = null
+            binding.phoneFullscreenPlayerView.player = null
+        }
+        super.onDestroy()
+    }
+
+    private fun enterPhoneFullscreen() {
+        val state = CarCastController.state.value
+        if (state.isCarConnected || state.mode != CarCastController.CastMode.VIDEO) return
+        isPhoneFullscreen = true
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        binding.phoneFullscreenOverlay.visibility = View.VISIBLE
+        binding.phoneFullscreenControls.visibility = View.VISIBLE
+        scheduleHideFullscreenControls()
+        updatePhonePreview(state)
+    }
+
+    private fun exitPhoneFullscreen() {
+        if (!isPhoneFullscreen) return
+        isPhoneFullscreen = false
+        fsControlsHideJob?.cancel()
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        WindowCompat.getInsetsController(window, window.decorView)
+            .show(WindowInsetsCompat.Type.systemBars())
+        binding.phoneFullscreenPlayerView.player = null
+        binding.phoneFullscreenOverlay.visibility = View.GONE
+        binding.phoneFullscreenControls.visibility = View.GONE
+        updatePhonePreview(CarCastController.state.value)
+    }
+
+    private fun toggleFullscreenControls() {
+        if (!isPhoneFullscreen) return
+        val showNow = binding.phoneFullscreenControls.visibility != View.VISIBLE
+        binding.phoneFullscreenControls.visibility = if (showNow) View.VISIBLE else View.GONE
+        if (showNow) {
+            scheduleHideFullscreenControls()
+        } else {
+            fsControlsHideJob?.cancel()
+        }
+    }
+
+    private fun schedulePreviewFullscreenFade() {
+        previewFsFadeJob?.cancel()
+        if (!::binding.isInitialized) return
+        binding.btnPhoneFullscreen.animate().cancel()
+        binding.btnPhoneFullscreen.alpha = 1f
+        previewFsFadeJob = lifecycleScope.launch {
+            delay(10_000L)
+            if (!isPhoneFullscreen && ::binding.isInitialized && binding.phonePreviewContainer.visibility == View.VISIBLE) {
+                binding.btnPhoneFullscreen.animate().alpha(0.25f).setDuration(300L).start()
+            }
+        }
+    }
+
+    private fun scheduleHideFullscreenControls() {
+        fsControlsHideJob?.cancel()
+        fsControlsHideJob = lifecycleScope.launch {
+            delay(3_000L)
+            if (isPhoneFullscreen && ::binding.isInitialized) {
+                binding.phoneFullscreenControls.visibility = View.GONE
+            }
+        }
+    }
+
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private fun applyPreviewStyle(
+        pv: androidx.media3.ui.PlayerView,
+        dimView: View,
+        state: CarCastController.CastState
+    ) {
+        when (state.videoZoomMode) {
+            AppSettings.VideoZoomMode.FIT -> {
+                pv.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                pv.scaleX = 1f
+                pv.scaleY = 1f
+            }
+            AppSettings.VideoZoomMode.BALANCED -> {
+                pv.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                pv.scaleX = 1.18f
+                pv.scaleY = 1.18f
+            }
+            AppSettings.VideoZoomMode.ZOOM -> {
+                pv.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                pv.scaleX = 1f
+                pv.scaleY = 1f
+            }
+            AppSettings.VideoZoomMode.STRETCH -> {
+                pv.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FILL
+                pv.scaleX = 1f
+                pv.scaleY = 1f
+            }
+        }
+
+        val percent = state.carBrightnessPercent
+        if (percent >= 100) {
+            dimView.visibility = View.GONE
+            dimView.alpha = 0f
+        } else {
+            dimView.alpha = ((100 - percent).coerceIn(0, 70)) / 100f
+            dimView.visibility = View.VISIBLE
+        }
+    }
+
+    @androidx.annotation.OptIn(UnstableApi::class)
+    private fun updatePhonePreview(state: CarCastController.CastState) {
+        if (!::binding.isInitialized) return
+        val shouldShow = !state.isCarConnected && state.mode == CarCastController.CastMode.VIDEO
+        if (!shouldShow) {
+            if (isPhoneFullscreen) {
+                exitPhoneFullscreen()
+            }
+            if (binding.phonePreviewPlayerView.player != null) {
+                binding.phonePreviewPlayerView.player = null
+            }
+            if (binding.phoneFullscreenPlayerView.player != null) {
+                binding.phoneFullscreenPlayerView.player = null
+            }
+            binding.phonePreviewContainer.visibility = View.GONE
+            binding.phoneDimOverlay.visibility = View.GONE
+            previewFsFadeJob?.cancel()
+            return
+        }
+
+        binding.btnFsPlayPause.setIconResource(if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
+
+        if (isPhoneFullscreen) {
+            if (binding.phonePreviewPlayerView.player != null) {
+                binding.phonePreviewPlayerView.player = null
+            }
+            binding.phonePreviewContainer.visibility = View.GONE
+            binding.phoneFullscreenOverlay.visibility = View.VISIBLE
+            if (isActivityStarted) {
+                val player = CarCastController.exoPlayer
+                if (binding.phoneFullscreenPlayerView.player !== player) {
+                    binding.phoneFullscreenPlayerView.player = player
+                }
+            }
+            applyPreviewStyle(binding.phoneFullscreenPlayerView, binding.phoneFullscreenDimOverlay, state)
+        } else {
+            if (binding.phoneFullscreenPlayerView.player != null) {
+                binding.phoneFullscreenPlayerView.player = null
+            }
+            binding.phoneFullscreenOverlay.visibility = View.GONE
+            val wasHidden = binding.phonePreviewContainer.visibility != View.VISIBLE
+            binding.phonePreviewContainer.visibility = View.VISIBLE
+            if (wasHidden) {
+                schedulePreviewFullscreenFade()
+            }
+            if (isActivityStarted) {
+                val player = CarCastController.exoPlayer
+                if (binding.phonePreviewPlayerView.player !== player) {
+                    binding.phonePreviewPlayerView.player = player
+                }
+            }
+            applyPreviewStyle(binding.phonePreviewPlayerView, binding.phoneDimOverlay, state)
         }
     }
 
