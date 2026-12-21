@@ -81,6 +81,142 @@
         android:background="#000000"
         android:visibility="gone" />
 
+    <!-- Car Screen Touch HUD (tap anywhere in VIDEO mode to toggle, auto-hides after 5s) -->
+    <FrameLayout
+        android:id="@+id/carTouchHud"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#66000000"
+        android:visibility="gone">
+
+        <!-- Center Transport Row -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/carHudBack"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:background="@drawable/bg_dot_circle"
+                android:backgroundTint="#CC18181B"
+                android:gravity="center"
+                android:text="−10s"
+                android:textColor="#FAFAFA"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/carHudPlayPause"
+                android:layout_width="92dp"
+                android:layout_height="92dp"
+                android:layout_marginHorizontal="28dp"
+                android:background="@drawable/bg_dot_circle"
+                android:backgroundTint="#E6FAFAFA"
+                android:contentDescription="@string/btn_pause"
+                android:padding="24dp"
+                android:src="@drawable/ic_pause"
+                android:tint="#09090B" />
+
+            <TextView
+                android:id="@+id/carHudFwd"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:background="@drawable/bg_dot_circle"
+                android:backgroundTint="#CC18181B"
+                android:gravity="center"
+                android:text="+10s"
+                android:textColor="#FAFAFA"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Bottom Quick Utility Row: Zoom + Brightness -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="22dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/carHudZoom"
+                android:layout_width="wrap_content"
+                android:layout_height="54dp"
+                android:background="@drawable/bg_obsidian_badge"
+                android:backgroundTint="#CC18181B"
+                android:gravity="center"
+                android:minWidth="136dp"
+                android:paddingHorizontal="20dp"
+                android:text="@string/zoom_fit"
+                android:textColor="#FAFAFA"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/carHudBrightMinus"
+                android:layout_width="64dp"
+                android:layout_height="54dp"
+                android:layout_marginStart="16dp"
+                android:background="@drawable/bg_obsidian_badge"
+                android:backgroundTint="#CC18181B"
+                android:gravity="center"
+                android:text="−"
+                android:textColor="#FAFAFA"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/carHudBrightReset"
+                android:layout_width="wrap_content"
+                android:layout_height="54dp"
+                android:layout_marginHorizontal="8dp"
+                android:background="@drawable/bg_obsidian_badge"
+                android:backgroundTint="#CC18181B"
+                android:gravity="center"
+                android:minWidth="92dp"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp">
+
+                <ImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:contentDescription="@string/cd_car_brightness"
+                    android:src="@drawable/ic_brightness"
+                    android:tint="#FAFAFA" />
+
+                <TextView
+                    android:id="@+id/carHudBrightValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:fontFeatureSettings="tnum"
+                    android:minWidth="42dp"
+                    android:text="100%"
+                    android:textColor="#FAFAFA"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/carHudBrightPlus"
+                android:layout_width="64dp"
+                android:layout_height="54dp"
+                android:background="@drawable/bg_obsidian_badge"
+                android:backgroundTint="#CC18181B"
+                android:gravity="center"
+                android:text="+"
+                android:textColor="#FAFAFA"
+                android:textSize="24sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- Software Dim Overlay (sits above video AND Touch HUD so buttons dim together) -->
     <View
         android:id="@+id/carDimOverlay"
         android:layout_width="match_parent"

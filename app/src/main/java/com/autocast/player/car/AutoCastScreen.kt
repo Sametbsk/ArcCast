@@ -112,6 +112,12 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
         override fun onClick(x: Float, y: Float) {
             presentation?.handleSurfaceClick(x, y)
         }
+
+        override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) {
+            if (scaleFactor != 1f) {
+                presentation?.handleSurfaceDoubleTapIfHudOpen(focusX, focusY)
+            }
+        }
     }
 
     init {
@@ -144,21 +150,8 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
         val state = CarCastController.state.value
         val stripBuilder = ActionStrip.Builder()
 
-        if (state.mode == CarCastController.CastMode.VIDEO && state.isLiveStream) {
-            stripBuilder.addAction(
-                Action.Builder()
-                    .setTitle(carContext.getString(R.string.btn_prev_channel))
-                    .setOnClickListener { CarCastController.switchLiveChannel(-1) }
-                    .build()
-            )
-            stripBuilder.addAction(
-                Action.Builder()
-                    .setTitle(carContext.getString(R.string.btn_next_channel))
-                    .setOnClickListener { CarCastController.switchLiveChannel(1) }
-                    .build()
-            )
-        } else {
-            if (state.mode == CarCastController.CastMode.WEB && state.canSkipAd) {
+        if (state.mode == CarCastController.CastMode.WEB) {
+            if (state.canSkipAd) {
                 stripBuilder.addAction(
                     Action.Builder()
                         .setTitle(carContext.getString(R.string.btn_skip_ad))
@@ -166,23 +159,21 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
                         .build()
                 )
             }
-
-            if (state.mode != CarCastController.CastMode.IDLE) {
-                val toggleTitle = if (state.isPlaying) {
-                    carContext.getString(R.string.btn_pause)
-                } else {
-                    carContext.getString(R.string.btn_play)
-                }
-                stripBuilder.addAction(
-                    Action.Builder()
-                        .setTitle(toggleTitle)
-                        .setOnClickListener { CarCastController.togglePlayPause() }
-                        .build()
-                )
+            val toggleTitle = if (state.isPlaying) {
+                carContext.getString(R.string.btn_pause)
+            } else {
+                carContext.getString(R.string.btn_play)
             }
+            stripBuilder.addAction(
+                Action.Builder()
+                    .setTitle(toggleTitle)
+                    .setOnClickListener { CarCastController.togglePlayPause() }
+                    .build()
+            )
         }
 
-        // Always provide at least one Action in ActionStrip; Android Auto natively auto-hides it after ~10s idle.
+        // Always provide at least one Action in ActionStrip (CarAppLibrary requirement);
+        // Android Auto natively auto-hides it after ~10s idle.
         stripBuilder.addAction(
             Action.Builder()
                 .setTitle(carContext.getString(R.string.btn_stop))

@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -17,6 +19,7 @@ object TvChannelRepository {
     private const val PREFS_NAME = "autocast_live_tv"
     private const val KEY_CHANNELS = "channels_json"
     private const val KEY_FAVORITES = "favorites_set"
+    const val MAX_M3U_BYTES = 32 * 1024 * 1024 // 32 MB safety limit against OOM/DoS
 
     private var appContext: Context? = null
 
@@ -94,6 +97,22 @@ object TvChannelRepository {
         return parsed.size
     }
 
+    fun readBoundedUtf8(input: InputStream, maxBytes: Int = MAX_M3U_BYTES): String {
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        var total = 0
+        while (true) {
+            val read = input.read(buffer)
+            if (read <= 0) break
+            total += read
+            if (total > maxBytes) {
+                throw IllegalStateException("M3U file exceeds ${maxBytes / (1024 * 1024)} MB limit")
+            }
+            out.write(buffer, 0, read)
+        }
+        return out.toString(Charsets.UTF_8.name())
+    }
+
     suspend fun importFromM3uUrl(urlString: String, replaceExisting: Boolean): Int =
         withContext(Dispatchers.IO) {
             val normalized = if (
@@ -116,7 +135,11 @@ object TvChannelRepository {
                 if (code !in 200..299) {
                     throw IllegalStateException("HTTP $code")
                 }
-                val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val contentLen = conn.contentLengthLong
+                if (contentLen > MAX_M3U_BYTES.toLong()) {
+                    throw IllegalStateException("M3U exceeds ${MAX_M3U_BYTES / (1024 * 1024)} MB limit")
+                }
+                val body = conn.inputStream.use { readBoundedUtf8(it) }
                 importFromM3uText(body, replaceExisting)
             } finally {
                 conn.disconnect()

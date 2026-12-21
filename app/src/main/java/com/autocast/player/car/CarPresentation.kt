@@ -72,6 +72,7 @@ class CarPresentation(
     private var progressPollerJob: Job? = null
     private var unmuteJob: Job? = null
     private var loadingTimeoutJob: Job? = null
+    private var hudAutoHideJob: Job? = null
     private var isLoadingVisible: Boolean = false
     private var hasRenderedFrameForCurrentVideo: Boolean = false
     private var lastVideoKey: String = ""
@@ -155,6 +156,7 @@ class CarPresentation(
                     percent = state.carBrightnessPercent,
                     active = state.mode != CarCastController.CastMode.IDLE
                 )
+                updateCarTouchHud(state)
             }
         }
     }
@@ -165,7 +167,7 @@ class CarPresentation(
             binding.carDimOverlay.alpha = 0f
             return
         }
-        val dimAlpha = ((100 - percent).coerceIn(0, 70)) / 100f
+        val dimAlpha = ((100 - percent).coerceIn(0, 100) / 100f) * 0.70f
         binding.carDimOverlay.alpha = dimAlpha
         binding.carDimOverlay.visibility = View.VISIBLE
     }
@@ -183,8 +185,10 @@ class CarPresentation(
         detachPlayerListener()
         hideLoadingOverlay(animate = false)
         hideWebError()
+        hideCarTouchHud()
         binding.carPlayerView.player = null
         binding.carPlayerView.visibility = View.GONE
+        hideCarTouchHud()
         destroyCarWebView()
         binding.webViewContainer.visibility = View.GONE
         binding.fullscreenContainer.visibility = View.GONE
@@ -281,6 +285,7 @@ class CarPresentation(
         lastVideoKey = ""
         binding.carPlayerView.player = null
         binding.carPlayerView.visibility = View.GONE
+        hideCarTouchHud()
         binding.standbyContainer.visibility = View.GONE
         binding.webViewContainer.visibility = View.VISIBLE
 
@@ -949,11 +954,24 @@ class CarPresentation(
         }
     }
 
+    fun handleSurfaceDoubleTapIfHudOpen(pixelX: Float, pixelY: Float) {
+        if (!::binding.isInitialized) return
+        val state = CarCastController.state.value
+        if (state.mode == CarCastController.CastMode.VIDEO && binding.carTouchHud.visibility == View.VISIBLE) {
+            handleVideoHudClick(pixelX, pixelY, state)
+        }
+    }
+
     fun handleSurfaceClick(pixelX: Float, pixelY: Float) {
         if (!::binding.isInitialized) return
+        val state = CarCastController.state.value
+        if (state.mode == CarCastController.CastMode.VIDEO) {
+            handleVideoHudClick(pixelX, pixelY, state)
+            return
+        }
         val target: View = when {
             binding.fullscreenContainer.visibility == View.VISIBLE -> binding.fullscreenContainer
-            CarCastController.state.value.mode == CarCastController.CastMode.WEB && carWebView != null ->
+            state.mode == CarCastController.CastMode.WEB && carWebView != null ->
                 carWebView ?: return
             else -> return
         }
@@ -970,6 +988,129 @@ class CarPresentation(
             target.dispatchTouchEvent(upEvent)
             upEvent.recycle()
         }, 40L)
+    }
+
+    private fun handleVideoHudClick(
+        pixelX: Float,
+        pixelY: Float,
+        state: CarCastController.CastState
+    ) {
+        if (binding.carTouchHud.visibility != View.VISIBLE) {
+            showCarTouchHud(state)
+            return
+        }
+        val slopPx = (6f * context.resources.displayMetrics.density)
+        val tightSlopPx = 0f
+        when {
+            isViewHit(binding.carHudPlayPause, pixelX, pixelY, slopPx) -> {
+                flashHudButton(binding.carHudPlayPause)
+                CarCastController.togglePlayPause()
+                scheduleCarTouchHudAutoHide()
+            }
+            isViewHit(binding.carHudBack, pixelX, pixelY, slopPx) -> {
+                flashHudButton(binding.carHudBack)
+                if (state.isLiveStream) {
+                    CarCastController.switchLiveChannel(-1)
+                } else {
+                    CarCastController.seekVideoBy(-10_000L)
+                }
+                scheduleCarTouchHudAutoHide()
+            }
+            isViewHit(binding.carHudFwd, pixelX, pixelY, slopPx) -> {
+                flashHudButton(binding.carHudFwd)
+                if (state.isLiveStream) {
+                    CarCastController.switchLiveChannel(1)
+                } else {
+                    CarCastController.seekVideoBy(10_000L)
+                }
+                scheduleCarTouchHudAutoHide()
+            }
+            isViewHit(binding.carHudZoom, pixelX, pixelY, tightSlopPx) -> {
+                flashHudButton(binding.carHudZoom)
+                val modes = AppSettings.VideoZoomMode.entries
+                val next = modes[(modes.indexOf(state.videoZoomMode) + 1) % modes.size]
+                AppSettings.setVideoZoomMode(next)
+                scheduleCarTouchHudAutoHide()
+            }
+            isViewHit(binding.carHudBrightMinus, pixelX, pixelY, tightSlopPx) -> {
+                flashHudButton(binding.carHudBrightMinus)
+                AppSettings.setCarBrightnessPercent(state.carBrightnessPercent - 10)
+                scheduleCarTouchHudAutoHide()
+            }
+            isViewHit(binding.carHudBrightPlus, pixelX, pixelY, tightSlopPx) -> {
+                flashHudButton(binding.carHudBrightPlus)
+                AppSettings.setCarBrightnessPercent(state.carBrightnessPercent + 10)
+                scheduleCarTouchHudAutoHide()
+            }
+            isViewHit(binding.carHudBrightReset, pixelX, pixelY, tightSlopPx) -> {
+                flashHudButton(binding.carHudBrightReset)
+                AppSettings.setCarBrightnessPercent(AppSettings.DEFAULT_CAR_BRIGHTNESS_PERCENT)
+                scheduleCarTouchHudAutoHide()
+            }
+            else -> hideCarTouchHud()
+        }
+    }
+
+    private fun flashHudButton(view: View) {
+        view.animate().cancel()
+        view.alpha = 0.55f
+        view.animate().alpha(1f).setDuration(140L).start()
+    }
+
+    private fun isViewHit(view: View, x: Float, y: Float, slopPx: Float): Boolean {
+        if (view.visibility != View.VISIBLE || view.width <= 0 || view.height <= 0) return false
+        val loc = IntArray(2)
+        view.getLocationInWindow(loc)
+        val left = loc[0] - slopPx
+        val top = loc[1] - slopPx
+        val right = loc[0] + view.width + slopPx
+        val bottom = loc[1] + view.height + slopPx
+        return x in left..right && y in top..bottom
+    }
+
+    private fun showCarTouchHud(state: CarCastController.CastState) {
+        updateCarTouchHud(state)
+        binding.carTouchHud.visibility = View.VISIBLE
+        scheduleCarTouchHudAutoHide()
+    }
+
+    private fun hideCarTouchHud() {
+        hudAutoHideJob?.cancel()
+        hudAutoHideJob = null
+        if (::binding.isInitialized) {
+            binding.carTouchHud.visibility = View.GONE
+        }
+    }
+
+    private fun scheduleCarTouchHudAutoHide() {
+        hudAutoHideJob?.cancel()
+        hudAutoHideJob = scope.launch {
+            delay(5_000L)
+            if (::binding.isInitialized) {
+                binding.carTouchHud.visibility = View.GONE
+            }
+        }
+    }
+
+    private fun updateCarTouchHud(state: CarCastController.CastState) {
+        if (!::binding.isInitialized) return
+        if (state.mode != CarCastController.CastMode.VIDEO) {
+            hideCarTouchHud()
+            return
+        }
+        binding.carHudPlayPause.setImageResource(
+            if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play
+        )
+        binding.carHudBack.text = if (state.isLiveStream) "‹" else "−10s"
+        binding.carHudFwd.text = if (state.isLiveStream) "›" else "+10s"
+        val zoomLabel = when (state.videoZoomMode) {
+            AppSettings.VideoZoomMode.FIT -> context.getString(R.string.zoom_fit)
+            AppSettings.VideoZoomMode.BALANCED -> context.getString(R.string.zoom_balanced)
+            AppSettings.VideoZoomMode.ZOOM -> context.getString(R.string.zoom_fill)
+            AppSettings.VideoZoomMode.STRETCH -> context.getString(R.string.zoom_stretch)
+        }
+        binding.carHudZoom.text = context.getString(R.string.btn_zoom_prefix, zoomLabel)
+        binding.carHudBrightValue.text = "${state.carBrightnessPercent}%"
     }
 
     private fun dispatchTrustedTap(wv: WebView, cssX: Float, cssY: Float) {
@@ -1249,6 +1390,7 @@ class CarPresentation(
         detachPlayerListener()
         loadingTimeoutJob?.cancel()
         loadingTimeoutJob = null
+        hideCarTouchHud()
         hideLoadingOverlay(animate = false)
         if (::binding.isInitialized) {
             binding.carPlayerView.player = null

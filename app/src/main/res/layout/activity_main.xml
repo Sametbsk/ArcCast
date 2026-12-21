@@ -494,10 +494,10 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginHorizontal="6dp"
                                 android:layout_weight="1"
-                                android:max="14"
+                                android:max="20"
                                 android:paddingStart="6dp"
                                 android:paddingEnd="6dp"
-                                android:progress="14"
+                                android:progress="20"
                                 android:progressDrawable="@drawable/seekbar_obsidian_progress"
                                 android:splitTrack="false"
                                 android:thumb="@drawable/seekbar_obsidian_thumb" />

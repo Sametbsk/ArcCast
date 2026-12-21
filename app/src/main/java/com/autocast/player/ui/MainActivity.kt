@@ -1400,8 +1400,8 @@ class MainActivity : AppCompatActivity() {
     private fun importM3uFromUri(uri: Uri) {
         lifecycleScope.launch {
             try {
-                val text = contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
-                    it.readText()
+                val text = contentResolver.openInputStream(uri)?.use {
+                    TvChannelRepository.readBoundedUtf8(it)
                 }.orEmpty()
                 val count = TvChannelRepository.importFromM3uText(text, replaceExisting = false)
                 val msg = if (count > 0) {
@@ -2040,7 +2040,7 @@ class MainActivity : AppCompatActivity() {
             dimView.visibility = View.GONE
             dimView.alpha = 0f
         } else {
-            dimView.alpha = ((100 - percent).coerceIn(0, 70)) / 100f
+            dimView.alpha = ((100 - percent).coerceIn(0, 100) / 100f) * 0.70f
             dimView.visibility = View.VISIBLE
         }
     }

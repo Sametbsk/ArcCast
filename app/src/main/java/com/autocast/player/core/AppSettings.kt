@@ -35,7 +35,7 @@ object AppSettings {
     const val AUDIO_BOOST_STEP_PERCENT = 5
     const val DEFAULT_AUDIO_BOOST_PERCENT = 100
 
-    const val MIN_CAR_BRIGHTNESS_PERCENT = 30
+    const val MIN_CAR_BRIGHTNESS_PERCENT = 0
     const val MAX_CAR_BRIGHTNESS_PERCENT = 100
     const val CAR_BRIGHTNESS_STEP_PERCENT = 5
     const val DEFAULT_CAR_BRIGHTNESS_PERCENT = 100

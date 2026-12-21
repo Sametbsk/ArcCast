@@ -1055,28 +1055,73 @@ object CarCastController {
         runOnMain {
             val current = _state.value
             when (current.mode) {
-                CastMode.WEB -> _webCommands.tryEmit(WebCommand.Reload)
+                CastMode.WEB -> {
+                    val url = current.webUrl
+                    val resumeSec = current.positionMs / 1000.0
+                    val title = current.mediaTitle
+                    if (url.isNotBlank()) {
+                        hardResetBeforeReload()
+                        mainHandler.postDelayed({
+                            castWebDirect(url, resumeSec, title, disableSniffer = current.snifferDisabled)
+                        }, 80L)
+                    } else {
+                        _webCommands.tryEmit(WebCommand.Reload)
+                    }
+                }
                 CastMode.VIDEO -> {
                     val sniffed = activeSniffedStream
                     if (sniffed != null) {
-                        castWeb(sniffed.pageUrl, 0.0, sniffed.pageTitle)
+                        hardResetBeforeReload()
+                        mainHandler.postDelayed({
+                            castWeb(sniffed.pageUrl, 0.0, sniffed.pageTitle)
+                        }, 80L)
                         return@runOnMain
                     }
                     val live = activeLivePlatformStream
                     if (live != null) {
                         val resumeSec = if (live.isLive) 0.0 else (exoPlayer.currentPosition.coerceAtLeast(0L)) / 1000.0
-                        castWeb(live.originalUrl, resumeSec, live.title)
+                        hardResetBeforeReload()
+                        mainHandler.postDelayed({
+                            castWeb(live.originalUrl, resumeSec, live.title)
+                        }, 80L)
                         return@runOnMain
                     }
                     val url = activeYouTubeMedia?.originalUrl ?: current.webUrl
                     if (url.isNotBlank()) {
                         val resumeSec = (exoPlayer.currentPosition.coerceAtLeast(0L)) / 1000.0
                         val title = activeYouTubeMedia?.title ?: current.mediaTitle
-                        castWeb(url, resumeSec, title)
+                        hardResetBeforeReload()
+                        mainHandler.postDelayed({
+                            castWeb(url, resumeSec, title)
+                        }, 80L)
                     }
                 }
                 CastMode.IDLE -> Unit
             }
+        }
+    }
+
+    private fun hardResetBeforeReload() {
+        cancelLiveRetry()
+        activeExtractionJob?.cancel()
+        activeExtractionJob = null
+        activeYouTubeMedia = null
+        activeYouTubeTier = 0
+        activeLivePlatformStream = null
+        activeSniffedStream = null
+        playerInstance?.let { p ->
+            p.pause()
+            p.stop()
+            p.clearMediaItems()
+            p.clearVideoSurface()
+        }
+        _state.update {
+            it.copy(
+                mode = CastMode.IDLE,
+                isPlaying = false,
+                canSkipAd = false,
+                activeVideoHeight = 0
+            )
         }
     }
 
