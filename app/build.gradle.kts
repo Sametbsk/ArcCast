@@ -30,8 +30,11 @@ android {
         applicationId = "io.github.sametbsk.arccast"
         minSdk = 29
         targetSdk = 36
-        versionCode = 12
-        versionName = "1.6.0"
+        val vMajor = 1
+        val vMinor = 7
+        val vPatch = 0
+        versionCode = vMajor * 10000 + vMinor * 100 + vPatch
+        versionName = "$vMajor.$vMinor.$vPatch"
     }
 
     signingConfigs {
