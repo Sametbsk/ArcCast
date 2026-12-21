@@ -2,6 +2,7 @@ package com.autocast.player.car
 
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.view.Surface
 import androidx.car.app.AppManager
 import androidx.car.app.CarContext
 import androidx.car.app.Screen
@@ -36,6 +37,8 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
 
     private var virtualDisplay: VirtualDisplay? = null
     private var presentation: CarPresentation? = null
+    private var activeSurface: Surface? = null
+    private val surfaceOwnerToken = Any()
     private var screenScope: CoroutineScope? = null
     private var lastSurfaceWidth: Int = 0
     private var lastSurfaceHeight: Int = 0
@@ -53,6 +56,8 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
             val dpi = surfaceContainer.dpi
             if (width <= 0 || height <= 0) return
 
+            activeSurface = surface
+
             // Fast reuse path: keep CarPresentation and WebView alive across brief surface hiccups.
             val existingVd = virtualDisplay
             val existingPresentation = presentation
@@ -66,7 +71,7 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
                     lastSurfaceHeight = height
                     lastSurfaceDpi = dpi
                     existingPresentation.onSurfaceReattached()
-                    CarCastController.onCarSurfaceConnected(width, height, dpi)
+                    CarCastController.onCarSurfaceConnected(width, height, dpi, surfaceOwnerToken)
                     return
                 } catch (_: Exception) {
                     // Fall through to fresh creation if reuse fails.
@@ -74,6 +79,7 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
             }
 
             teardownPresentation(stopPlayback = false)
+            activeSurface = surface
 
             val dm = carContext.getSystemService(DisplayManager::class.java) ?: return
             val vd = dm.createVirtualDisplay(
@@ -92,20 +98,29 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
             presentation = CarPresentation(carContext, vd.display).also {
                 it.show()
             }
-            CarCastController.onCarSurfaceConnected(width, height, dpi)
+            CarCastController.onCarSurfaceConnected(width, height, dpi, surfaceOwnerToken)
         }
 
         override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
+            val destroyedSurface = surfaceContainer.surface
+            val currentSurface = activeSurface
+            if (destroyedSurface != null && currentSurface != null && destroyedSurface !== currentSurface) {
+                // Ignore stale surface destruction after a newer surface has already attached.
+                return
+            }
+            activeSurface = null
             try {
                 virtualDisplay?.surface = null
             } catch (_: Exception) {
             }
-            CarCastController.onCarSurfaceDisconnected()
+            CarCastController.onCarSurfaceDisconnected(surfaceOwnerToken)
 
             delayedTeardownJob?.cancel()
             delayedTeardownJob = screenScope?.launch {
                 delay(SURFACE_REUSE_GRACE_MS)
-                teardownPresentation(stopPlayback = true)
+                if (activeSurface == null) {
+                    teardownPresentation(stopPlayback = true)
+                }
             }
         }
 
@@ -141,7 +156,7 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
                 screenScope = null
                 carContext.getCarService(AppManager::class.java).setSurfaceCallback(null)
                 teardownPresentation(stopPlayback = true)
-                CarCastController.onCarSurfaceDisconnected()
+                CarCastController.onCarSurfaceDisconnected(surfaceOwnerToken)
             }
         })
     }
@@ -189,6 +204,7 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
     private fun teardownPresentation(stopPlayback: Boolean = false) {
         delayedTeardownJob?.cancel()
         delayedTeardownJob = null
+        activeSurface = null
 
         try {
             presentation?.cleanup()

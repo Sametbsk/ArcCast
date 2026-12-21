@@ -133,6 +133,7 @@ object CarCastController {
     private val volumeBoostProcessor = VolumeBoostAudioProcessor()
     private var activeResumeKey: String? = null
     private var lastPositionSavedAtMs: Long = 0L
+    private var activeSurfaceOwner: Any? = null
     private val LIVE_RETRY_DELAYS_MS = longArrayOf(2_000L, 4_000L, 8_000L)
     private var liveRetryCount = 0
     private var liveRetryRunnable: Runnable? = null
@@ -434,7 +435,10 @@ object CarCastController {
             }
     }
 
-    fun onCarSurfaceConnected(width: Int, height: Int, dpi: Int) {
+    fun onCarSurfaceConnected(width: Int, height: Int, dpi: Int, owner: Any? = null) {
+        if (owner != null) {
+            activeSurfaceOwner = owner
+        }
         _state.update {
             it.copy(
                 isCarConnected = true,
@@ -457,7 +461,11 @@ object CarCastController {
         requestQuickTileRefresh()
     }
 
-    fun onCarSurfaceDisconnected() {
+    fun onCarSurfaceDisconnected(owner: Any? = null) {
+        if (owner != null && activeSurfaceOwner != null && activeSurfaceOwner !== owner) {
+            return
+        }
+        activeSurfaceOwner = null
         _state.update {
             it.copy(
                 isCarConnected = false,
