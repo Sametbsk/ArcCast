@@ -463,9 +463,11 @@ object CarCastController {
 
     fun onCarSurfaceDisconnected(owner: Any? = null) {
         if (owner != null && activeSurfaceOwner != null && activeSurfaceOwner !== owner) {
+            recordCarEvent("onCarSurfaceDisconnected ignored (stale owner)")
             return
         }
         activeSurfaceOwner = null
+        recordCarEvent("state -> disconnected")
         _state.update {
             it.copy(
                 isCarConnected = false,
@@ -475,6 +477,28 @@ object CarCastController {
             )
         }
         requestQuickTileRefresh()
+    }
+
+    fun recordCarEvent(event: String) {
+        val ctx = appContext ?: return
+        val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+        val line = "$time  $event"
+        runCatching {
+            val prefs = ctx.getSharedPreferences("autocast_car_diag", Context.MODE_PRIVATE)
+            val prev = prefs.getString("events", "").orEmpty()
+            val lines = prev.lineSequence().filter { it.isNotBlank() }.toMutableList()
+            lines.add(line)
+            while (lines.size > 20) lines.removeAt(0)
+            prefs.edit().putString("events", lines.joinToString("\n")).apply()
+        }
+    }
+
+    fun getCarEventLog(): String {
+        val ctx = appContext ?: return ""
+        return runCatching {
+            ctx.getSharedPreferences("autocast_car_diag", Context.MODE_PRIVATE)
+                .getString("events", "").orEmpty()
+        }.getOrDefault("")
     }
 
     fun playVideo(uri: Uri, title: String) {

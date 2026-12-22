@@ -1,5 +1,6 @@
 package com.autocast.player.car
 
+import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.view.Surface
@@ -50,10 +51,14 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
             delayedTeardownJob?.cancel()
             delayedTeardownJob = null
 
-            val surface = surfaceContainer.surface ?: return
+            val surface = surfaceContainer.surface ?: run {
+                CarCastController.recordCarEvent("onSurfaceAvailable(null)")
+                return
+            }
             val width = surfaceContainer.width
             val height = surfaceContainer.height
             val dpi = surfaceContainer.dpi
+            CarCastController.recordCarEvent("onSurfaceAvailable ${width}x${height}@${dpi} valid=${surface.isValid}")
             if (width <= 0 || height <= 0) return
 
             activeSurface = surface
@@ -101,12 +106,27 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
             CarCastController.onCarSurfaceConnected(width, height, dpi, surfaceOwnerToken)
         }
 
+        override fun onVisibleAreaChanged(visibleArea: Rect) {
+            selfHealConnectionIfActive("onVisibleAreaChanged ${visibleArea.width()}x${visibleArea.height()}")
+        }
+
+        override fun onStableAreaChanged(stableArea: Rect) {
+            selfHealConnectionIfActive("onStableAreaChanged ${stableArea.width()}x${stableArea.height()}")
+        }
+
         override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
             val destroyedSurface = surfaceContainer.surface
             val currentSurface = activeSurface
-            if (destroyedSurface != null && currentSurface != null && destroyedSurface !== currentSurface) {
-                // Ignore stale surface destruction after a newer surface has already attached.
-                return
+            val currentValid = currentSurface?.isValid == true
+            CarCastController.recordCarEvent(
+                "onSurfaceDestroyed destroyedNull=${destroyedSurface == null} same=${destroyedSurface === currentSurface} curValid=$currentValid"
+            )
+            if (currentSurface != null && currentValid) {
+                if (destroyedSurface == null || destroyedSurface !== currentSurface) {
+                    // Ignore stale or null surface destruction while our active car surface is still valid.
+                    CarCastController.recordCarEvent("ignored stale onSurfaceDestroyed")
+                    return
+                }
             }
             activeSurface = null
             try {
@@ -138,6 +158,7 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
     init {
         lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onCreate(owner: LifecycleOwner) {
+                CarCastController.recordCarEvent("Screen.onCreate")
                 carContext.getCarService(AppManager::class.java).setSurfaceCallback(surfaceCallback)
                 screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope ->
                     scope.launch {
@@ -150,6 +171,7 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
             }
 
             override fun onDestroy(owner: LifecycleOwner) {
+                CarCastController.recordCarEvent("Screen.onDestroy")
                 delayedTeardownJob?.cancel()
                 delayedTeardownJob = null
                 screenScope?.cancel()
@@ -199,6 +221,16 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
         return NavigationTemplate.Builder()
             .setActionStrip(stripBuilder.build())
             .build()
+    }
+
+    private fun selfHealConnectionIfActive(reason: String) {
+        val surface = activeSurface
+        if (virtualDisplay != null && surface != null && surface.isValid && lastSurfaceWidth > 0 && lastSurfaceHeight > 0) {
+            if (!CarCastController.state.value.isCarConnected) {
+                CarCastController.recordCarEvent("selfHeal via $reason")
+                CarCastController.onCarSurfaceConnected(lastSurfaceWidth, lastSurfaceHeight, lastSurfaceDpi, surfaceOwnerToken)
+            }
+        }
     }
 
     private fun teardownPresentation(stopPlayback: Boolean = false) {

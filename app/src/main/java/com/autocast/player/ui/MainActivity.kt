@@ -1021,6 +1021,21 @@ class MainActivity : AppCompatActivity() {
         binding.btnPickVideo.setOnClickListener {
             videoPickerLauncher.launch(arrayOf("video/*"))
         }
+        binding.connectionStatusBar.setOnLongClickListener {
+            val log = CarCastController.getCarEventLog().ifBlank { "No car events recorded yet." }
+            val dialogBinding = DialogObsidianConfirmBinding.inflate(layoutInflater)
+            val dialog = MaterialAlertDialogBuilder(this)
+                .setView(dialogBinding.root)
+                .create()
+            dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+            dialogBinding.tvConfirmTitle.text = "Car Connection Log"
+            dialogBinding.tvConfirmMessage.text = log
+            dialogBinding.btnConfirmCancel.setText(R.string.btn_close)
+            dialogBinding.btnConfirmPositive.visibility = View.GONE
+            dialogBinding.btnConfirmCancel.setOnClickListener { dialog.dismiss() }
+            dialog.show()
+            true
+        }
 
         binding.btnPasteCast.setOnClickListener {
             castFromClipboard()
