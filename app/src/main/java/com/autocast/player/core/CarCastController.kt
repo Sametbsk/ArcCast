@@ -476,6 +476,9 @@ object CarCastController {
                 carDpi = 0
             )
         }
+        if (_state.value.mode == CastMode.IDLE) {
+            appContext?.let { PlaybackForegroundService.stop(it) }
+        }
         requestQuickTileRefresh()
     }
 
@@ -1505,8 +1508,8 @@ object CarCastController {
                     positionMs = 0L
                 )
             }
-            ctx?.let { PlaybackForegroundService.stop(it) }
             notifyStatusChanged()
+            ctx?.let { PlaybackForegroundService.stop(it) }
         }
     }
 

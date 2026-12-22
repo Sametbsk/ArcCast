@@ -37,7 +37,12 @@ class PlaybackForegroundService : Service() {
         setupMediaSession()
         CarCastController.onNotificationUpdate = {
             syncMediaSession()
-            updateNotification()
+            if (CarCastController.state.value.mode == CarCastController.CastMode.IDLE) {
+                stopForegroundAndCancel()
+                stopSelf()
+            } else {
+                updateNotification()
+            }
         }
     }
 
@@ -48,6 +53,7 @@ class PlaybackForegroundService : Service() {
             }
             ACTION_STOP -> {
                 CarCastController.stopCasting()
+                stopForegroundAndCancel()
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -65,6 +71,12 @@ class PlaybackForegroundService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (CarCastController.state.value.mode == CarCastController.CastMode.IDLE) {
+            syncMediaSession()
+            stopForegroundAndCancel()
+            stopSelf()
+            return START_NOT_STICKY
+        }
         acquireWakeLock()
         syncMediaSession()
         return START_NOT_STICKY
@@ -76,7 +88,16 @@ class PlaybackForegroundService : Service() {
         CarCastController.onNotificationUpdate = null
         releaseMediaSession()
         releaseWakeLock()
+        stopForegroundAndCancel()
         super.onDestroy()
+    }
+
+    private fun stopForegroundAndCancel() {
+        try {
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        } catch (_: Exception) {
+        }
+        getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
     }
 
     private fun setupMediaSession() {
@@ -322,6 +343,7 @@ class PlaybackForegroundService : Service() {
         }
 
         fun stop(context: Context) {
+            context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
             val intent = Intent(context, PlaybackForegroundService::class.java)
             context.stopService(intent)
         }
