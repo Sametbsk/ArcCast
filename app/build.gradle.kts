@@ -31,8 +31,8 @@ android {
         minSdk = 29
         targetSdk = 36
         val vMajor = 1
-        val vMinor = 7
-        val vPatch = 2
+        val vMinor = 8
+        val vPatch = 0
         versionCode = vMajor * 10000 + vMinor * 100 + vPatch
         versionName = "$vMajor.$vMinor.$vPatch"
     }

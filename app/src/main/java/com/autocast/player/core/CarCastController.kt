@@ -515,6 +515,10 @@ object CarCastController {
             val resumeKey = buildLocalResumeKey(uri, title)
             activeResumeKey = resumeKey
             val savedMs = PlaybackPositionStore.getSavedPositionMs(resumeKey)
+            exoPlayer.apply {
+                stop()
+                clearMediaItems()
+            }
             _state.update {
                 it.copy(
                     mode = CastMode.VIDEO,
@@ -534,7 +538,6 @@ object CarCastController {
             exoPlayer.apply {
                 volume = 1f
                 applyExoQualityConstraints(this, _state.value.preferredQuality)
-                stop()
                 setMediaItem(MediaItem.fromUri(uri))
                 if (savedMs > 0L) {
                     seekTo(savedMs)
@@ -563,6 +566,10 @@ object CarCastController {
             activeYouTubeTier = 0
             activeLivePlatformStream = null
             activeSniffedStream = null
+            exoPlayer.apply {
+                stop()
+                clearMediaItems()
+            }
             _state.update {
                 it.copy(
                     mode = CastMode.VIDEO,
@@ -583,7 +590,6 @@ object CarCastController {
             exoPlayer.apply {
                 volume = 1f
                 applyExoQualityConstraints(this, _state.value.preferredQuality)
-                stop()
                 setMediaItem(MediaItem.fromUri(Uri.parse(channel.streamUrl)))
                 prepare()
                 play()

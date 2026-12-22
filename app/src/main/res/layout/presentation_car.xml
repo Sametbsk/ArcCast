@@ -48,6 +48,35 @@
             android:textColor="#A1A1AA"
             android:textSize="14sp" />
 
+        <LinearLayout
+            android:id="@+id/standbyLiveTvBtn"
+            android:layout_width="wrap_content"
+            android:layout_height="46dp"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_obsidian_badge"
+            android:backgroundTint="#F4F4F5"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="20dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:contentDescription="@string/nav_live_tv"
+                android:src="@drawable/ic_live_tv"
+                android:tint="#09090B" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="@string/nav_live_tv"
+                android:textColor="#09090B"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
         <TextView
             android:id="@+id/standbyResolution"
             android:layout_width="wrap_content"

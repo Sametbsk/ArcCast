@@ -30,6 +30,7 @@ import com.autocast.player.core.CarCastController
 import com.autocast.player.core.CastIntentHelper
 import com.autocast.player.core.WebStreamSniffer
 import com.autocast.player.databinding.PresentationCarBinding
+import com.autocast.player.tv.TvChannelRepository
 import java.util.Collections
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
@@ -46,7 +47,8 @@ import org.json.JSONObject
 
 class CarPresentation(
     carContext: Context,
-    display: Display
+    display: Display,
+    private val onOpenLiveTv: (() -> Unit)? = null
 ) : Presentation(carContext, display) {
 
     private lateinit var binding: PresentationCarBinding
@@ -134,6 +136,17 @@ class CarPresentation(
 
         observeState()
         observeWebCommands()
+        observeLiveChannels()
+    }
+
+    private fun observeLiveChannels() {
+        scope.launch {
+            TvChannelRepository.channels.collectLatest { channels ->
+                if (!::binding.isInitialized) return@collectLatest
+                val vis = if (channels.isNotEmpty() && onOpenLiveTv != null) View.VISIBLE else View.GONE
+                binding.standbyLiveTvBtn.visibility = vis
+            }
+        }
     }
 
     private fun observeState() {
@@ -965,6 +978,14 @@ class CarPresentation(
     fun handleSurfaceClick(pixelX: Float, pixelY: Float) {
         if (!::binding.isInitialized) return
         val state = CarCastController.state.value
+        if (state.mode == CarCastController.CastMode.IDLE) {
+            val slopPx = 12f * context.resources.displayMetrics.density
+            if (isViewHit(binding.standbyLiveTvBtn, pixelX, pixelY, slopPx)) {
+                flashHudButton(binding.standbyLiveTvBtn)
+                onOpenLiveTv?.invoke()
+            }
+            return
+        }
         if (state.mode == CarCastController.CastMode.VIDEO) {
             handleVideoHudClick(pixelX, pixelY, state)
             return

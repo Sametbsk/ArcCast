@@ -11,18 +11,22 @@ import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.CarIcon
 import androidx.car.app.model.Template
 import androidx.car.app.navigation.model.NavigationTemplate
+import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.autocast.player.R
 import com.autocast.player.core.CarCastController
+import com.autocast.player.tv.TvChannelRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -33,7 +37,8 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
         val mode: CarCastController.CastMode,
         val isPlaying: Boolean,
         val canSkipAd: Boolean,
-        val isLiveStream: Boolean
+        val isLiveStream: Boolean,
+        val hasLiveChannels: Boolean
     )
 
     private var virtualDisplay: VirtualDisplay? = null
@@ -100,7 +105,9 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
             lastSurfaceHeight = height
             lastSurfaceDpi = dpi
 
-            presentation = CarPresentation(carContext, vd.display).also {
+            presentation = CarPresentation(carContext, vd.display) {
+                screenManager.push(CarLiveTvScreen(carContext))
+            }.also {
                 it.show()
             }
             CarCastController.onCarSurfaceConnected(width, height, dpi, surfaceOwnerToken)
@@ -162,8 +169,12 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
                 carContext.getCarService(AppManager::class.java).setSurfaceCallback(surfaceCallback)
                 screenScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { scope ->
                     scope.launch {
-                        CarCastController.state
-                            .map { TemplateKey(it.mode, it.isPlaying, it.canSkipAd, it.isLiveStream) }
+                        combine(
+                            CarCastController.state,
+                            TvChannelRepository.channels
+                        ) { s, channels ->
+                            TemplateKey(s.mode, s.isPlaying, s.canSkipAd, s.isLiveStream, channels.isNotEmpty())
+                        }
                             .distinctUntilChanged()
                             .collect { invalidate() }
                     }
@@ -213,7 +224,11 @@ class AutoCastScreen(carContext: CarContext) : Screen(carContext) {
         // Android Auto natively auto-hides it after ~10s idle.
         stripBuilder.addAction(
             Action.Builder()
-                .setTitle(carContext.getString(R.string.btn_stop))
+                .setIcon(
+                    CarIcon.Builder(
+                        IconCompat.createWithResource(carContext, R.drawable.ic_stop)
+                    ).build()
+                )
                 .setOnClickListener { CarCastController.stopCasting() }
                 .build()
         )
