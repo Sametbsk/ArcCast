@@ -1041,6 +1041,15 @@ class MainActivity : AppCompatActivity() {
             castFromClipboard()
         }
 
+        binding.etSmartUrl.doAfterTextChanged { text ->
+            binding.btnClearUrl.visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
+        }
+
+        binding.btnClearUrl.setOnClickListener {
+            binding.etSmartUrl.setText("")
+            binding.etSmartUrl.requestFocus()
+        }
+
         binding.btnSendUrl.setOnClickListener {
             val raw = binding.etSmartUrl.text?.toString()?.trim().orEmpty()
             if (raw.isEmpty()) {

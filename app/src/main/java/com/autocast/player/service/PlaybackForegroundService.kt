@@ -184,7 +184,14 @@ class PlaybackForegroundService : Service() {
             PlaybackState.ACTION_STOP or
             PlaybackState.ACTION_SEEK_TO
 
-        val pbState = if (state.isPlaying) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
+        val keepLiveSessionActive = state.isLiveStream &&
+            state.activeChannelId != null &&
+            CarCastController.exoPlayer.playWhenReady
+        val pbState = when {
+            state.isPlaying -> PlaybackState.STATE_PLAYING
+            keepLiveSessionActive -> PlaybackState.STATE_BUFFERING
+            else -> PlaybackState.STATE_PAUSED
+        }
         val speed = if (state.isPlaying) 1f else 0f
         session.setPlaybackState(
             PlaybackState.Builder()
@@ -192,9 +199,7 @@ class PlaybackForegroundService : Service() {
                 .setState(pbState, state.positionMs.coerceAtLeast(0L), speed)
                 .build()
         )
-        if (!session.isActive) {
-            session.isActive = true
-        }
+        session.isActive = true
     }
 
     private fun releaseMediaSession() {

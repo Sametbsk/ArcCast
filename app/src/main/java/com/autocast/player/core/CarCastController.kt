@@ -430,6 +430,7 @@ object CarCastController {
                         _errors.tryEmit(
                             context.getString(R.string.error_playback_failed, error.errorCodeName)
                         )
+                        notifyStatusChanged()
                     }
                 })
             }

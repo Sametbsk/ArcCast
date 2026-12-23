@@ -266,4 +266,6 @@
     <string name="mode_video">Video</string>
     <string name="mode_web">Web</string>
     <string name="mode_ready">Ready</string>
+    <string name="btn_clear_url">Clear link</string>
+    <string name="car_live_stream_error">%1$s stream could not be loaded.\nTap the screen or use steering wheel controls to switch channels.</string>
 </resources>

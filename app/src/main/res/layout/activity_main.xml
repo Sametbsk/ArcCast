@@ -669,20 +669,40 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <EditText
-                            android:id="@+id/etSmartUrl"
+                        <FrameLayout
                             android:layout_width="0dp"
                             android:layout_height="46dp"
-                            android:layout_weight="1"
-                            android:background="@drawable/bg_obsidian_pill"
-                            android:hint="@string/hint_smart_url"
-                            android:imeOptions="actionSend"
-                            android:inputType="textUri"
-                            android:paddingHorizontal="18dp"
-                            android:singleLine="true"
-                            android:textColor="@color/text_primary"
-                            android:textColorHint="@color/text_muted"
-                            android:textSize="13sp" />
+                            android:layout_weight="1">
+
+                            <EditText
+                                android:id="@+id/etSmartUrl"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:background="@drawable/bg_obsidian_pill"
+                                android:hint="@string/hint_smart_url"
+                                android:imeOptions="actionSend"
+                                android:inputType="textUri"
+                                android:paddingStart="18dp"
+                                android:paddingEnd="40dp"
+                                android:singleLine="true"
+                                android:textColor="@color/text_primary"
+                                android:textColorHint="@color/text_muted"
+                                android:textSize="13sp" />
+
+                            <ImageButton
+                                android:id="@+id/btnClearUrl"
+                                android:layout_width="34dp"
+                                android:layout_height="34dp"
+                                android:layout_gravity="end|center_vertical"
+                                android:layout_marginEnd="6dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/btn_clear_url"
+                                android:padding="8dp"
+                                android:scaleType="centerInside"
+                                android:src="@drawable/ic_close"
+                                android:visibility="gone"
+                                app:tint="@color/text_muted" />
+                        </FrameLayout>
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnSendUrl"

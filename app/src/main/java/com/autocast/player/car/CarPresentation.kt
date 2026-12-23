@@ -112,6 +112,7 @@ class CarPresentation(
                 Player.STATE_READY, Player.STATE_ENDED -> {
                     if (playbackState == Player.STATE_READY) {
                         hasRenderedFrameForCurrentVideo = true
+                        hideWebError()
                     }
                     hideLoadingOverlay(animate = true)
                 }
@@ -121,11 +122,18 @@ class CarPresentation(
 
         override fun onRenderedFirstFrame() {
             hasRenderedFrameForCurrentVideo = true
+            hideWebError()
             hideLoadingOverlay(animate = true)
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            hideLoadingOverlay(animate = false)
+            val state = CarCastController.state.value
+            if (state.mode == CarCastController.CastMode.VIDEO && state.isLiveStream) {
+                val name = state.mediaTitle.ifBlank { context.getString(R.string.nav_live_tv) }
+                showWebError(context.getString(R.string.car_live_stream_error, name))
+            } else {
+                hideLoadingOverlay(animate = false)
+            }
         }
     }
 

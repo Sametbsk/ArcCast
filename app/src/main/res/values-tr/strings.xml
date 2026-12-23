@@ -266,4 +266,6 @@
     <string name="mode_video">Video</string>
     <string name="mode_web">Web</string>
     <string name="mode_ready">Hazır</string>
+    <string name="btn_clear_url">Bağlantıyı temizle</string>
+    <string name="car_live_stream_error">%1$s yayını açılamadı.\nBaşka kanala geçmek için ekrana dokunun veya direksiyon tuşlarını kullanın.</string>
 </resources>
