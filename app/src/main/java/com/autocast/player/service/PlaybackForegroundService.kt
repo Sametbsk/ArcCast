@@ -187,12 +187,9 @@ class PlaybackForegroundService : Service() {
         val keepLiveSessionActive = state.isLiveStream &&
             state.activeChannelId != null &&
             CarCastController.exoPlayer.playWhenReady
-        val pbState = when {
-            state.isPlaying -> PlaybackState.STATE_PLAYING
-            keepLiveSessionActive -> PlaybackState.STATE_BUFFERING
-            else -> PlaybackState.STATE_PAUSED
-        }
-        val speed = if (state.isPlaying) 1f else 0f
+        val isActivePlayback = state.isPlaying || keepLiveSessionActive
+        val pbState = if (isActivePlayback) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
+        val speed = if (isActivePlayback) 1f else 0f
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(actions)

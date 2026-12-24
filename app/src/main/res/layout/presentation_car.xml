@@ -110,7 +110,116 @@
         android:background="#000000"
         android:visibility="gone" />
 
-    <!-- Car Screen Touch HUD (tap anywhere in VIDEO mode to toggle, auto-hides after 5s) -->
+    <LinearLayout
+        android:id="@+id/webErrorOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_car_obsidian"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="28dp"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:background="@drawable/bg_car_logo_badge">
+
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_tile_cast"
+                android:tint="#A1A1AA" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/webErrorTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center"
+            android:text="@string/car_web_error_title"
+            android:textColor="#FAFAFA"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/webErrorSubtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:maxLines="2"
+            android:text="@string/car_web_error_subtitle"
+            android:textColor="#A1A1AA"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/loadingOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_car_obsidian"
+        android:clickable="true"
+        android:focusable="false"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="28dp"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:background="@drawable/bg_car_logo_badge">
+
+            <ImageView
+                android:layout_width="34dp"
+                android:layout_height="34dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_tile_cast"
+                android:tint="#F4F4F5" />
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/loadingTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="2"
+            android:text="@string/car_loading_title"
+            android:textColor="#FAFAFA"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/loadingSubtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/car_loading_subtitle"
+            android:textColor="#A1A1AA"
+            android:textSize="13sp" />
+
+        <ProgressBar
+            android:id="@+id/loadingProgressBar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="180dp"
+            android:layout_height="6dp"
+            android:layout_marginTop="18dp"
+            android:indeterminate="true"
+            android:indeterminateTint="#F4F4F5"
+            android:progressBackgroundTint="#26FFFFFF" />
+    </LinearLayout>
+
+    <!-- Car Screen Touch HUD (sits above loading/error overlays so controls are always reachable) -->
     <FrameLayout
         android:id="@+id/carTouchHud"
         android:layout_width="match_parent"
@@ -163,7 +272,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Bottom Quick Utility Row: Zoom + Brightness -->
+        <!-- Bottom Quick Utility Row: Zoom + Brightness + Stop -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -242,6 +351,19 @@
                 android:textColor="#FAFAFA"
                 android:textSize="24sp"
                 android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/carHudStop"
+                android:layout_width="60dp"
+                android:layout_height="54dp"
+                android:layout_marginStart="16dp"
+                android:background="@drawable/bg_obsidian_badge"
+                android:backgroundTint="#CC18181B"
+                android:contentDescription="@string/btn_stop"
+                android:padding="17dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_stop"
+                android:tint="#FAFAFA" />
         </LinearLayout>
     </FrameLayout>
 
@@ -255,114 +377,5 @@
         android:clickable="false"
         android:focusable="false"
         android:visibility="gone" />
-
-    <LinearLayout
-        android:id="@+id/webErrorOverlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/bg_car_obsidian"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="28dp"
-        android:visibility="gone">
-
-        <FrameLayout
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:background="@drawable/bg_car_logo_badge">
-
-            <ImageView
-                android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:layout_gravity="center"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_tile_cast"
-                app:tint="#A1A1AA" />
-        </FrameLayout>
-
-        <TextView
-            android:id="@+id/webErrorTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:gravity="center"
-            android:text="@string/car_web_error_title"
-            android:textColor="#FAFAFA"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/webErrorSubtitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:gravity="center"
-            android:maxLines="2"
-            android:text="@string/car_web_error_subtitle"
-            android:textColor="#A1A1AA"
-            android:textSize="13sp" />
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/loadingOverlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/bg_car_obsidian"
-        android:clickable="true"
-        android:focusable="false"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="28dp"
-        android:visibility="gone">
-
-        <FrameLayout
-            android:layout_width="64dp"
-            android:layout_height="64dp"
-            android:background="@drawable/bg_car_logo_badge">
-
-            <ImageView
-                android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:layout_gravity="center"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_tile_cast"
-                app:tint="#F4F4F5" />
-        </FrameLayout>
-
-        <TextView
-            android:id="@+id/loadingTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:maxLines="2"
-            android:text="@string/car_loading_title"
-            android:textColor="#FAFAFA"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/loadingSubtitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:maxLines="1"
-            android:text="@string/car_loading_subtitle"
-            android:textColor="#A1A1AA"
-            android:textSize="13sp" />
-
-        <ProgressBar
-            android:id="@+id/loadingProgressBar"
-            style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="180dp"
-            android:layout_height="6dp"
-            android:layout_marginTop="18dp"
-            android:indeterminate="true"
-            android:indeterminateTint="#F4F4F5"
-            android:progressBackgroundTint="#26FFFFFF" />
-    </LinearLayout>
 
 </FrameLayout>

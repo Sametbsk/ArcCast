@@ -106,7 +106,7 @@ class CarPresentation(
                         } else {
                             context.getString(R.string.car_loading_video_subtitle)
                         },
-                        timeoutMs = 10_000L
+                        timeoutMs = if (state.isLiveStream) 15_000L else 10_000L
                     )
                 }
                 Player.STATE_READY, Player.STATE_ENDED -> {
@@ -260,7 +260,7 @@ class CarPresentation(
                         } else {
                             context.getString(R.string.car_loading_video_subtitle)
                         },
-                        timeoutMs = 10_000L
+                        timeoutMs = if (state.isLiveStream) 15_000L else 10_000L
                     )
                 }
             }
@@ -382,7 +382,16 @@ class CarPresentation(
         isLoadingVisible = true
         loadingTimeoutJob = scope.launch {
             delay(timeoutMs)
-            hideLoadingOverlay(animate = true)
+            val state = CarCastController.state.value
+            if (state.mode == CarCastController.CastMode.VIDEO &&
+                state.isLiveStream &&
+                !hasRenderedFrameForCurrentVideo
+            ) {
+                val name = state.mediaTitle.ifBlank { context.getString(R.string.nav_live_tv) }
+                showWebError(context.getString(R.string.car_live_stream_error, name))
+            } else {
+                hideLoadingOverlay(animate = true)
+            }
         }
     }
 
@@ -1075,6 +1084,10 @@ class CarPresentation(
                 flashHudButton(binding.carHudBrightReset)
                 AppSettings.setCarBrightnessPercent(AppSettings.DEFAULT_CAR_BRIGHTNESS_PERCENT)
                 scheduleCarTouchHudAutoHide()
+            }
+            isViewHit(binding.carHudStop, pixelX, pixelY, tightSlopPx) -> {
+                flashHudButton(binding.carHudStop)
+                CarCastController.stopCasting()
             }
             else -> hideCarTouchHud()
         }

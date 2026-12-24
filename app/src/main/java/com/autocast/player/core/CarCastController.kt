@@ -134,7 +134,7 @@ object CarCastController {
     private var activeResumeKey: String? = null
     private var lastPositionSavedAtMs: Long = 0L
     private var activeSurfaceOwner: Any? = null
-    private val LIVE_RETRY_DELAYS_MS = longArrayOf(2_000L, 4_000L, 8_000L)
+    private val LIVE_RETRY_DELAYS_MS = longArrayOf(2_000L, 4_000L, 8_000L, 12_000L)
     private var liveRetryCount = 0
     private var liveRetryRunnable: Runnable? = null
 
